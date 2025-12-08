@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +37,14 @@ import {
   Edit,
   TrendingUp,
   Filter,
+  Upload,
+  FileText,
+  Download,
+  Loader2,
+  CheckCircle,
+  AlertCircle,
+  Table,
+  RefreshCw,
 } from "lucide-react";
 import { StopsBuilder } from "@/components/StopsBuilder";
 import { mockRoutes } from "@/lib/mock-data";
@@ -45,7 +53,16 @@ import { toast } from "sonner";
 export default function RouteManagementPage() {
   const [selectedRoute, setSelectedRoute] = useState(null);
   const [openAdd, setOpenAdd] = useState(false);
+  const [openBulkUpload, setOpenBulkUpload] = useState(false);
   const [statusFilter, setStatusFilter] = useState(null);
+  const [uploadFile, setUploadFile] = useState(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadResult, setUploadResult] = useState(null);
+
+  // Routes Data tab state
+  const [dbRoutes, setDbRoutes] = useState([]);
+  const [isLoadingRoutes, setIsLoadingRoutes] = useState(false);
+  const [expandedRoutes, setExpandedRoutes] = useState(new Set());
 
   const [newRoute, setNewRoute] = useState({
     name: "",
@@ -112,6 +129,74 @@ export default function RouteManagementPage() {
     setRouteStops([]);
   };
 
+  const handleBulkUpload = async () => {
+    if (!uploadFile) {
+      toast.error("Please select a CSV file");
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadResult(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", uploadFile);
+
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"}/admin/v1/routes/bulk-upload`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer admin_demo_token_12345",
+          },
+          body: formData,
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Upload failed");
+      }
+
+      setUploadResult(data);
+      toast.success(
+        `Bulk upload complete: ${data.created} created, ${data.updated} updated`
+      );
+    } catch (error) {
+      toast.error(error.message || "Failed to upload routes");
+      setUploadResult({ error: error.message });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.name.endsWith(".csv")) {
+        toast.error("Please select a CSV file");
+        return;
+      }
+      setUploadFile(file);
+      setUploadResult(null);
+    }
+  };
+
+  const downloadSampleCSV = () => {
+    const csvContent = `routeId,name,farePerKm,status,stops
+RT001,"Jalandhar → Amritsar Express",2.5,active,"[{\"name\":\"Jalandhar Bus Stand\",\"lat\":31.3260,\"lng\":75.5762,\"sequence\":1},{\"name\":\"Phagwara\",\"lat\":31.2240,\"lng\":75.7708,\"sequence\":2},{\"name\":\"Amritsar Bus Stand\",\"lat\":31.6340,\"lng\":74.8723,\"sequence\":3}]"
+RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
+    
+    const blob = new Blob([csvContent], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sample_routes.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       {/* HEADER */}
@@ -162,6 +247,115 @@ export default function RouteManagementPage() {
               </Button>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {/* BULK UPLOAD DIALOG */}
+          <Dialog open={openBulkUpload} onOpenChange={(open) => {
+            setOpenBulkUpload(open);
+            if (!open) {
+              setUploadFile(null);
+              setUploadResult(null);
+            }
+          }}>
+            <DialogTrigger asChild>
+              <Button variant="outline">
+                <Upload className="h-4 w-4 mr-2" />
+                Bulk Upload
+              </Button>
+            </DialogTrigger>
+
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>Bulk Upload Routes</DialogTitle>
+              </DialogHeader>
+
+              <div className="space-y-4 mt-4">
+                {/* File Input */}
+                <div className="border-2 border-dashed rounded-lg p-6 text-center">
+                  <FileText className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                  <input
+                    type="file"
+                    accept=".csv"
+                    onChange={handleFileChange}
+                    className="hidden"
+                    id="csv-upload"
+                    disabled={isUploading}
+                  />
+                  <label
+                    htmlFor="csv-upload"
+                    className="cursor-pointer text-primary hover:underline"
+                  >
+                    {uploadFile ? uploadFile.name : "Click to select CSV file"}
+                  </label>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    CSV format: routeId, name, farePerKm, status, stops
+                  </p>
+                </div>
+
+                {/* Download Sample */}
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="p-0 h-auto"
+                  onClick={downloadSampleCSV}
+                >
+                  <Download className="h-4 w-4 mr-1" />
+                  Download sample CSV
+                </Button>
+
+                {/* Upload Result */}
+                {uploadResult && (
+                  <div className={`p-4 rounded-lg ${
+                    uploadResult.error
+                      ? "bg-destructive/10 text-destructive"
+                      : "bg-green-500/10 text-green-600"
+                  }`}>
+                    {uploadResult.error ? (
+                      <div className="flex items-center gap-2">
+                        <AlertCircle className="h-5 w-5" />
+                        <span>{uploadResult.error}</span>
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle className="h-5 w-5" />
+                          <span className="font-medium">Upload Successful!</span>
+                        </div>
+                        <div className="text-sm ml-7">
+                          <p>Created: {uploadResult.created}</p>
+                          <p>Updated: {uploadResult.updated}</p>
+                          {uploadResult.failed > 0 && (
+                            <p className="text-destructive">Failed: {uploadResult.failed}</p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter className="mt-4">
+                <Button variant="outline" onClick={() => setOpenBulkUpload(false)}>
+                  Close
+                </Button>
+                <Button
+                  onClick={handleBulkUpload}
+                  disabled={!uploadFile || isUploading}
+                >
+                  {isUploading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Uploading...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="h-4 w-4 mr-2" />
+                      Upload
+                    </>
+                  )}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
           {/* ADD ROUTE DIALOG */}
           <Dialog open={openAdd} onOpenChange={setOpenAdd}>
@@ -305,6 +499,7 @@ export default function RouteManagementPage() {
       <Tabs defaultValue="overview" className="space-y-4">
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="routes-data">Routes Data</TabsTrigger>
           <TabsTrigger value="schedules">Schedules</TabsTrigger>
           <TabsTrigger value="optimization">Optimization</TabsTrigger>
         </TabsList>
@@ -498,6 +693,174 @@ export default function RouteManagementPage() {
                   enough data is collected
                 </p>
               </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ROUTES DATA TAB */}
+        <TabsContent value="routes-data">
+          <Card>
+            <CardHeader>
+              <div className="flex justify-between items-center">
+                <CardTitle>All Routes from Database</CardTitle>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      setIsLoadingRoutes(true);
+                      try {
+                        const res = await fetch(
+                          `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"}/admin/v1/routes`,
+                          {
+                            headers: {
+                              Authorization: "Bearer admin_demo_token_12345",
+                            },
+                          }
+                        );
+                        const data = await res.json();
+                        setDbRoutes(data.routes || []);
+                        toast.success(`Loaded ${data.count || 0} routes`);
+                      } catch (error) {
+                        toast.error("Failed to fetch routes");
+                      } finally {
+                        setIsLoadingRoutes(false);
+                      }
+                    }}
+                    disabled={isLoadingRoutes}
+                  >
+                    {isLoadingRoutes ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                    )}
+                    Refresh
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (dbRoutes.length === 0) {
+                        toast.error("No routes to export");
+                        return;
+                      }
+                      // Generate CSV
+                      const headers = "routeId,routeName,farePerKm,status,stopOrder,stopName,latitude,longitude";
+                      const rows = [];
+                      for (const route of dbRoutes) {
+                        if (route.stops && route.stops.length > 0) {
+                          for (const stop of route.stops) {
+                            rows.push(
+                              `${route.route_id},"${route.name}",${route.fare_per_km},${route.status},${stop.sequence},"${stop.name}",${stop.lat},${stop.lng}`
+                            );
+                          }
+                        } else {
+                          rows.push(
+                            `${route.route_id},"${route.name}",${route.fare_per_km},${route.status},,,`
+                          );
+                        }
+                      }
+                      const csv = headers + "\n" + rows.join("\n");
+                      const blob = new Blob([csv], { type: "text/csv" });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `routes_export_${new Date().toISOString().split("T")[0]}.csv`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                      toast.success("CSV exported successfully");
+                    }}
+                    disabled={dbRoutes.length === 0}
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    Export CSV
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {dbRoutes.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <Table className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <h3 className="font-semibold text-lg mb-2">No Routes Loaded</h3>
+                  <p className="text-sm">Click "Refresh" to load routes from the database</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left py-3 px-2 font-medium">Route ID</th>
+                        <th className="text-left py-3 px-2 font-medium">Name</th>
+                        <th className="text-left py-3 px-2 font-medium">Fare/km</th>
+                        <th className="text-left py-3 px-2 font-medium">Status</th>
+                        <th className="text-left py-3 px-2 font-medium">Stops</th>
+                        <th className="text-left py-3 px-2 font-medium">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dbRoutes.map((route) => (
+                        <>
+                          <tr key={route.route_id} className="border-b hover:bg-muted/50">
+                            <td className="py-3 px-2 font-mono text-xs">{route.route_id}</td>
+                            <td className="py-3 px-2">{route.name}</td>
+                            <td className="py-3 px-2">₹{route.fare_per_km}</td>
+                            <td className="py-3 px-2">
+                              <Badge variant={route.status === "active" ? "default" : "secondary"}>
+                                {route.status}
+                              </Badge>
+                            </td>
+                            <td className="py-3 px-2">{route.stops?.length || 0} stops</td>
+                            <td className="py-3 px-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  const newExpanded = new Set(expandedRoutes);
+                                  if (newExpanded.has(route.route_id)) {
+                                    newExpanded.delete(route.route_id);
+                                  } else {
+                                    newExpanded.add(route.route_id);
+                                  }
+                                  setExpandedRoutes(newExpanded);
+                                }}
+                              >
+                                {expandedRoutes.has(route.route_id) ? "Hide Stops" : "View Stops"}
+                              </Button>
+                            </td>
+                          </tr>
+                          {expandedRoutes.has(route.route_id) && route.stops?.length > 0 && (
+                            <tr key={`${route.route_id}-stops`}>
+                              <td colSpan={6} className="bg-muted/30 p-4">
+                                <div className="text-xs font-medium mb-2">Stops:</div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                                  {route.stops.map((stop, idx) => (
+                                    <div
+                                      key={idx}
+                                      className="flex items-center gap-2 bg-background rounded px-2 py-1"
+                                    >
+                                      <span className="text-xs font-mono bg-primary/10 px-1.5 py-0.5 rounded">
+                                        {stop.sequence}
+                                      </span>
+                                      <span className="text-sm">{stop.name}</span>
+                                      <span className="text-xs text-muted-foreground ml-auto">
+                                        {stop.lat.toFixed(4)}, {stop.lng.toFixed(4)}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </>
+                      ))}
+                    </tbody>
+                  </table>
+                  <div className="mt-4 text-sm text-muted-foreground">
+                    Total: {dbRoutes.length} routes
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
