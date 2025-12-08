@@ -19,20 +19,40 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { createBus } from "@/lib/api";
 
-export default function CreateBusModal({ isOpen, onClose }) {
+export default function CreateBusModal({ isOpen, onClose, onSuccess }) {
   const [formData, setFormData] = useState({
     bus_id: "",
     type: "AC Deluxe",
     capacity: "",
     status: "active",
   });
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    toast.success("Bus created successfully (Demo)");
-    onClose();
-    setFormData({ bus_id: "", type: "AC Deluxe", capacity: "", status: "active" });
+    setIsLoading(true);
+
+    try {
+      await createBus({
+        bus_id: formData.bus_id,
+        type: formData.type,
+        capacity: parseInt(formData.capacity),
+        status: formData.status,
+      });
+
+      toast.success("Bus created successfully");
+      setFormData({ bus_id: "", type: "AC Deluxe", capacity: "", status: "active" });
+      onClose();
+      onSuccess?.();
+    } catch (error) {
+      toast.error("Failed to create bus", {
+        description: error.message,
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -104,13 +124,16 @@ export default function CreateBusModal({ isOpen, onClose }) {
             </Select>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
               Cancel
             </Button>
-            <Button type="submit">Create Bus</Button>
+            <Button type="submit" disabled={isLoading}>
+              {isLoading ? "Creating..." : "Create Bus"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
   );
 }
+

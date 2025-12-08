@@ -1,35 +1,78 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Bus, Users, Clock, MapPin } from "lucide-react";
-import { mockRealtimeAnalytics } from "@/lib/mock-data";
+import { getRealtimeAnalytics } from "@/lib/api";
 
 const StatsOverview = () => {
-  const analytics = mockRealtimeAnalytics;
-  const timestamp = new Date().toLocaleTimeString();
+  const [analytics, setAnalytics] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [timestamp, setTimestamp] = useState(new Date().toLocaleTimeString());
+
+  const fetchData = async () => {
+    try {
+      const data = await getRealtimeAnalytics();
+      setAnalytics(data);
+      setTimestamp(new Date().toLocaleTimeString());
+      setError(null);
+    } catch (err) {
+      console.error("Failed to fetch analytics:", err);
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+    // Refresh every 30 seconds
+    const interval = setInterval(fetchData, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+        {[1, 2, 3].map((i) => (
+          <Card key={i}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-5 w-5" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-8 w-16 mb-2" />
+              <Skeleton className="h-3 w-32" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
+  if (error || !analytics) {
+    return (
+      <div className="text-center text-muted-foreground py-4">
+        Unable to load analytics. Please try again.
+      </div>
+    );
+  }
 
   const stats = [
     {
       id: "active_buses",
       title: "Active Buses",
-      value: analytics.active_buses.toString(),
+      value: analytics.active_buses?.toString() || "0",
       subtitle: "Currently on routes",
       icon: Bus,
       color: "text-primary",
     },
-    // {
-    //   id: "avg_speed",
-    //   title: "Avg Speed",
-    //   value: `${analytics.avg_speed_kmph.toFixed(1)} km/h`,
-    //   subtitle: "Real-time average",
-    //   icon: Clock,
-    //   color: "text-warning",
-    // },
     {
       id: "low_crowding",
       title: "Low Crowding",
-      value: analytics.crowding_breakdown.low.toString(),
+      value: analytics.crowding_breakdown?.low?.toString() || "0",
       subtitle: "Buses with low load",
       icon: Users,
       color: "text-success",
@@ -37,7 +80,7 @@ const StatsOverview = () => {
     {
       id: "high_crowding",
       title: "High Crowding",
-      value: analytics.crowding_breakdown.high.toString(),
+      value: analytics.crowding_breakdown?.high?.toString() || "0",
       subtitle: "Buses with high load",
       icon: MapPin,
       color: "text-destructive",
@@ -45,7 +88,7 @@ const StatsOverview = () => {
   ];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
       {stats.map((stat) => (
         <Card
           key={stat.id}
@@ -77,3 +120,4 @@ const StatsOverview = () => {
 };
 
 export default StatsOverview;
+

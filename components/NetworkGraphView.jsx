@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Maximize,
   Network,
@@ -21,16 +22,37 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { mockRoutes, mockBuses } from "@/lib/mock-data";
+import { getAllRoutes, getLiveBuses } from "@/lib/api";
 
 const NetworkGraphView = () => {
   const [zoom, setZoom] = useState(1);
   const [viewMode, setViewMode] = useState("macro");
   const [selectedMacroEdge, setSelectedMacroEdge] = useState(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const [routes, setRoutes] = useState([]);
+  const [buses, setBuses] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const routes = mockRoutes;
-  const buses = mockBuses;
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [routesData, busesData] = await Promise.all([
+          getAllRoutes(),
+          getLiveBuses(),
+        ]);
+        setRoutes(routesData.routes || []);
+        setBuses(busesData.buses || []);
+      } catch (err) {
+        console.error("Failed to fetch data:", err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+    const interval = setInterval(fetchData, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Identify Hubs
   const hubs = useMemo(() => {
@@ -339,8 +361,8 @@ const NetworkGraphView = () => {
               const color = isCrowded
                 ? "#ef4444"
                 : isModerate
-                ? "#f59e0b"
-                : "#22c55e";
+                  ? "#f59e0b"
+                  : "#22c55e";
 
               return (
                 <TooltipProvider key={bus.bus_id}>

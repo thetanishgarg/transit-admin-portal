@@ -1,14 +1,34 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Wifi, WifiOff, Activity } from "lucide-react";
-import { mockBuses } from "@/lib/mock-data";
+import { getLiveBuses } from "@/lib/api";
 
 const DataQualityPanel = () => {
-  const buses = mockBuses;
+  const [buses, setBuses] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const data = await getLiveBuses();
+        setBuses(data.buses || []);
+      } catch (err) {
+        console.error("Failed to fetch buses:", err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchData();
+    const interval = setInterval(fetchData, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Calculate "Stale" buses (last update > 5 mins ago)
   const staleCount = buses.filter((bus) => {
+    if (!bus.last_update) return true;
     const lastUpdate = new Date(bus.last_update).getTime();
     const now = new Date().getTime();
     return now - lastUpdate > 5 * 60 * 1000;
@@ -19,6 +39,16 @@ const DataQualityPanel = () => {
     activeCount > 0
       ? Math.round(((activeCount - staleCount) / activeCount) * 100)
       : 100;
+
+  if (isLoading) {
+    return (
+      <Card className="bg-muted/30">
+        <CardContent className="p-4">
+          <Skeleton className="h-20 w-full" />
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card className="bg-muted/30">
@@ -58,3 +88,4 @@ const DataQualityPanel = () => {
 };
 
 export default DataQualityPanel;
+

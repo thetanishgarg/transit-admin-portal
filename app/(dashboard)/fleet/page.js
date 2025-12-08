@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,8 +15,9 @@ import {
   Plus,
   Phone,
   CreditCard,
+  RefreshCw,
 } from "lucide-react";
-import { mockFleetBuses, mockDrivers, mockConductors } from "@/lib/mock-data";
+import { getFleetBuses, getFleetDrivers, getFleetConductors } from "@/lib/api";
 import CreateBusModal from "@/components/CreateBusModal";
 import EditBusModal from "@/components/EditBusModal";
 import CreateDriverModal from "@/components/CreateDriverModal";
@@ -26,6 +27,12 @@ import EditConductorModal from "@/components/EditConductorModal";
 
 export default function FleetManagementPage() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Data states
+  const [buses, setBuses] = useState([]);
+  const [drivers, setDrivers] = useState([]);
+  const [conductors, setConductors] = useState([]);
 
   // Modal states
   const [isCreateBusOpen, setIsCreateBusOpen] = useState(false);
@@ -40,9 +47,27 @@ export default function FleetManagementPage() {
   const [isEditConductorOpen, setIsEditConductorOpen] = useState(false);
   const [selectedConductor, setSelectedConductor] = useState(null);
 
-  const buses = mockFleetBuses;
-  const drivers = mockDrivers;
-  const conductors = mockConductors;
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [busesData, driversData, conductorsData] = await Promise.all([
+        getFleetBuses(),
+        getFleetDrivers(),
+        getFleetConductors(),
+      ]);
+      setBuses(Array.isArray(busesData) ? busesData : busesData?.buses || []);
+      setDrivers(Array.isArray(driversData) ? driversData : driversData?.drivers || []);
+      setConductors(Array.isArray(conductorsData) ? conductorsData : conductorsData?.conductors || []);
+    } catch (err) {
+      console.error("Failed to fetch fleet data:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   // Filter Logic
   const filterData = (data, type) => {
@@ -100,29 +125,35 @@ export default function FleetManagementPage() {
       <CreateBusModal
         isOpen={isCreateBusOpen}
         onClose={() => setIsCreateBusOpen(false)}
+        onSuccess={fetchData}
       />
       <EditBusModal
         isOpen={isEditBusOpen}
         onClose={() => setIsEditBusOpen(false)}
         bus={selectedBus}
+        onSuccess={fetchData}
       />
       <CreateDriverModal
         isOpen={isCreateDriverOpen}
         onClose={() => setIsCreateDriverOpen(false)}
+        onSuccess={fetchData}
       />
       <EditDriverModal
         isOpen={isEditDriverOpen}
         onClose={() => setIsEditDriverOpen(false)}
         driver={selectedDriver}
+        onSuccess={fetchData}
       />
       <CreateConductorModal
         isOpen={isCreateConductorOpen}
         onClose={() => setIsCreateConductorOpen(false)}
+        onSuccess={fetchData}
       />
       <EditConductorModal
         isOpen={isEditConductorOpen}
         onClose={() => setIsEditConductorOpen(false)}
         conductor={selectedConductor}
+        onSuccess={fetchData}
       />
 
       {/* Search */}

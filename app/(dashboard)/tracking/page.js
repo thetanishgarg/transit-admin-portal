@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Search,
   Filter,
@@ -15,19 +16,58 @@ import {
   Bus,
   MapPin,
 } from "lucide-react";
-import { mockBuses, getMockBusTrackingData } from "@/lib/mock-data";
+import { getLiveBuses, getBusTracking } from "@/lib/api";
 
 export default function LiveTrackingPage() {
   const [selectedBus, setSelectedBus] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [liveBuses, setLiveBuses] = useState([]);
+  const [trackingData, setTrackingData] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingTracking, setIsLoadingTracking] = useState(false);
 
-  const liveBuses = mockBuses;
+  useEffect(() => {
+    const fetchBuses = async () => {
+      setIsLoading(true);
+      try {
+        const data = await getLiveBuses();
+        setLiveBuses(data.buses || []);
+      } catch (err) {
+        console.error("Failed to fetch buses:", err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchBuses();
+    const interval = setInterval(fetchBuses, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const fetchTracking = async () => {
+      if (!selectedBus) {
+        setTrackingData(null);
+        return;
+      }
+      setIsLoadingTracking(true);
+      try {
+        const data = await getBusTracking(selectedBus);
+        setTrackingData(data);
+      } catch (err) {
+        console.error("Failed to fetch tracking:", err);
+        setTrackingData(null);
+      } finally {
+        setIsLoadingTracking(false);
+      }
+    };
+    fetchTracking();
+  }, [selectedBus]);
 
   // Group buses by route
   const busesByRoute = useMemo(() => {
     const grouped = {};
     liveBuses.forEach((bus) => {
-      const routeName = bus.route_name || "Unknown Route";
+      const routeName = bus.route_name || bus.route_id || "Unknown Route";
       if (!grouped[routeName]) {
         grouped[routeName] = [];
       }
@@ -52,8 +92,6 @@ export default function LiveTrackingPage() {
       return matchesSearch;
     }
   );
-
-  const trackingData = selectedBus ? getMockBusTrackingData(selectedBus) : null;
 
   return (
     <div className="space-y-6">

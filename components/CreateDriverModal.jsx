@@ -12,19 +12,38 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { createDriver } from "@/lib/api";
 
-export default function CreateDriverModal({ isOpen, onClose }) {
+export default function CreateDriverModal({ isOpen, onClose, onSuccess }) {
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
     license_no: "",
   });
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    toast.success("Driver created successfully (Demo)");
-    onClose();
-    setFormData({ name: "", phone: "", license_no: "" });
+    setIsLoading(true);
+
+    try {
+      await createDriver({
+        name: formData.name,
+        phone: formData.phone,
+        license_no: formData.license_no,
+      });
+
+      toast.success("Driver created successfully");
+      setFormData({ name: "", phone: "", license_no: "" });
+      onClose();
+      onSuccess?.();
+    } catch (error) {
+      toast.error("Failed to create driver", {
+        description: error.message,
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -71,13 +90,16 @@ export default function CreateDriverModal({ isOpen, onClose }) {
             />
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
               Cancel
             </Button>
-            <Button type="submit">Create Driver</Button>
+            <Button type="submit" disabled={isLoading}>
+              {isLoading ? "Creating..." : "Create Driver"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
   );
 }
+

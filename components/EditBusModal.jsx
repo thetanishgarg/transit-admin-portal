@@ -19,14 +19,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { updateBus } from "@/lib/api";
 
-export default function EditBusModal({ isOpen, onClose, bus }) {
+export default function EditBusModal({ isOpen, onClose, bus, onSuccess }) {
   const [formData, setFormData] = useState({
     bus_id: "",
     type: "",
     capacity: "",
     status: "",
   });
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     if (bus) {
@@ -39,10 +41,27 @@ export default function EditBusModal({ isOpen, onClose, bus }) {
     }
   }, [bus]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    toast.success("Bus updated successfully (Demo)");
-    onClose();
+    setIsLoading(true);
+
+    try {
+      await updateBus(formData.bus_id, {
+        type: formData.type,
+        capacity: parseInt(formData.capacity),
+        status: formData.status,
+      });
+
+      toast.success("Bus updated successfully");
+      onClose();
+      onSuccess?.();
+    } catch (error) {
+      toast.error("Failed to update bus", {
+        description: error.message,
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -104,13 +123,16 @@ export default function EditBusModal({ isOpen, onClose, bus }) {
             </Select>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
               Cancel
             </Button>
-            <Button type="submit">Save Changes</Button>
+            <Button type="submit" disabled={isLoading}>
+              {isLoading ? "Saving..." : "Save Changes"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
   );
 }
+
