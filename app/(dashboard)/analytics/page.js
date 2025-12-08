@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -24,11 +25,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import {
-  mockTicketAnalytics,
-  mockRoutePerformance,
-  mockRoutes,
-} from "@/lib/mock-data";
+import { getTicketAnalytics, getRoutePerformance, getAllRoutes } from "@/lib/api";
 
 export default function AnalyticsPage() {
   // Route Performance
@@ -36,10 +33,32 @@ export default function AnalyticsPage() {
   // Ticket Analytics
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
+  
+  const [isLoading, setIsLoading] = useState(true);
+  const [ticketData, setTicketData] = useState(null);
+  const [routePerformance, setRoutePerformance] = useState([]);
+  const [routes, setRoutes] = useState([]);
 
-  const ticketData = mockTicketAnalytics;
-  const routePerformance = mockRoutePerformance;
-  const routes = mockRoutes;
+  useEffect(() => {
+    const fetchData = async () => {
+      setIsLoading(true);
+      try {
+        const [ticketRes, perfRes, routesRes] = await Promise.all([
+          getTicketAnalytics(),
+          getRoutePerformance(),
+          getAllRoutes(),
+        ]);
+        setTicketData(ticketRes);
+        setRoutePerformance(perfRes.performance || []);
+        setRoutes(routesRes.routes || []);
+      } catch (err) {
+        console.error("Failed to fetch analytics:", err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
 
   // Filter route performance
   const filteredPerformance =

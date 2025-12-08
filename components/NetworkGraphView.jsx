@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Maximize,
   Network,
@@ -22,18 +23,37 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { mockRoutes, mockBuses } from "@/lib/mock-data";
-import OlaMap from "./OlaMap";
+import { getAllRoutes, getLiveBuses } from "@/lib/api";
 
 const NetworkGraphView = () => {
   const [zoom, setZoom] = useState(1);
   const [viewMode, setViewMode] = useState("macro");
   const [selectedMacroEdge, setSelectedMacroEdge] = useState(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const [activeTab, setActiveTab] = useState("network"); // 'network' or 'map'
+  const [routes, setRoutes] = useState([]);
+  const [buses, setBuses] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const routes = mockRoutes;
-  const buses = mockBuses;
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [routesData, busesData] = await Promise.all([
+          getAllRoutes(),
+          getLiveBuses(),
+        ]);
+        setRoutes(routesData.routes || []);
+        setBuses(busesData.buses || []);
+      } catch (err) {
+        console.error("Failed to fetch data:", err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+    const interval = setInterval(fetchData, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Identify Hubs
   const hubs = useMemo(() => {
@@ -379,31 +399,38 @@ const NetworkGraphView = () => {
                   ? "#f59e0b"
                   : "#22c55e";
 
-                return (
-                  <TooltipProvider key={bus.bus_id}>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <g
-                          className="cursor-pointer"
-                          style={{ transform: `translate(${x}px, ${y}px)` }}
-                        >
-                          <circle r={6} fill={color} stroke="white" strokeWidth="2" />
-                        </g>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <div className="font-bold">{bus.bus_id}</div>
-                        <div className="text-xs">{bus.route_name}</div>
-                        <div className="text-xs">
-                          Load: {Math.round(bus.passenger_load_pct)}%
-                        </div>
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                );
-              })}
-            </svg>
-          </div>
-        )}
+              const isCrowded = bus.passenger_load_pct > 90;
+              const isModerate = bus.passenger_load_pct > 70;
+              const color = isCrowded
+                ? "#ef4444"
+                : isModerate
+                  ? "#f59e0b"
+                  : "#22c55e";
+
+              return (
+                <TooltipProvider key={bus.bus_id}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <g
+                        className="cursor-pointer"
+                        style={{ transform: `translate(${x}px, ${y}px)` }}
+                      >
+                        <circle r={6} fill={color} stroke="white" strokeWidth="2" />
+                      </g>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <div className="font-bold">{bus.bus_id}</div>
+                      <div className="text-xs">{bus.route_name}</div>
+                      <div className="text-xs">
+                        Load: {Math.round(bus.passenger_load_pct)}%
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              );
+            })}
+          </svg>
+        </div>
 
         {/* Legend */}
         {activeTab === "network" && (

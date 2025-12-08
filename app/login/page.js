@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { toast } from "sonner";
 import { Bus } from "lucide-react";
+import { login } from "@/lib/api";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -24,25 +25,25 @@ export default function LoginPage() {
     e.preventDefault();
     setIsLoading(true);
 
-    // Mock login - accept any credentials
-    setTimeout(() => {
-      const mockUser = {
-        id: "admin-001",
-        email: email,
-        name: "Admin User",
-        role: "admin",
-      };
+    try {
+      const data = await login(email, password);
 
-      localStorage.setItem("admin_token", "mock-token-12345");
-      localStorage.setItem("admin_user", JSON.stringify(mockUser));
+      // Store token and user info
+      localStorage.setItem("admin_token", data.token);
+      localStorage.setItem("admin_user", JSON.stringify(data.user));
 
       toast.success("Login Successful", {
-        description: `Welcome back, ${mockUser.name}`,
+        description: `Welcome back, ${data.user.name}`,
       });
 
       router.push("/");
+    } catch (error) {
+      toast.error("Login Failed", {
+        description: error.message || "Invalid credentials",
+      });
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
   };
 
   return (
@@ -85,7 +86,7 @@ export default function LoginPage() {
               {isLoading ? "Logging in..." : "Login"}
             </Button>
             <p className="text-xs text-center text-muted-foreground mt-4">
-              Demo mode: Any credentials will work
+              Default: admin@nextstop.com / admin123
             </p>
           </form>
         </CardContent>
@@ -93,3 +94,4 @@ export default function LoginPage() {
     </div>
   );
 }
+

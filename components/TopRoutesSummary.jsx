@@ -1,29 +1,46 @@
 "use client";
 
-import { useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TrendingUp } from "lucide-react";
-import { mockBuses } from "@/lib/mock-data";
+import { getLiveBuses } from "@/lib/api";
 
 const TopRoutesSummary = () => {
-  const buses = mockBuses;
+  const [buses, setBuses] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const data = await getLiveBuses();
+        setBuses(data.buses || []);
+      } catch (err) {
+        console.error("Failed to fetch buses:", err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+    const interval = setInterval(fetchData, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Aggregate data by route
   const routeStats = useMemo(() => {
     const stats = {};
 
     buses.forEach((bus) => {
-      const routeName = bus.route_name || "Unknown";
+      const routeName = bus.route_name || bus.route_id || "Unknown";
       if (!stats[routeName]) {
         stats[routeName] = { name: routeName, totalLoad: 0, count: 0, maxLoad: 0 };
       }
-      stats[routeName].totalLoad += bus.passenger_load_pct;
+      const load = bus.passenger_load_pct || 0;
+      stats[routeName].totalLoad += load;
       stats[routeName].count += 1;
-      stats[routeName].maxLoad = Math.max(
-        stats[routeName].maxLoad,
-        bus.passenger_load_pct
-      );
+      stats[routeName].maxLoad = Math.max(stats[routeName].maxLoad, load);
     });
 
     return Object.values(stats)
@@ -36,6 +53,26 @@ const TopRoutesSummary = () => {
       .sort((a, b) => b.avgOccupancy - a.avgOccupancy)
       .slice(0, 5);
   }, [buses]);
+
+  if (isLoading) {
+    return (
+      <Card className="h-full flex flex-col max-h-[400px]">
+        <CardHeader className="pb-3 flex-none">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <TrendingUp className="h-4 w-4 text-primary" />
+            Top Congested Routes
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-4">
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-14 w-full" />
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card className="h-full flex flex-col max-h-[400px]">
@@ -96,3 +133,4 @@ const TopRoutesSummary = () => {
 };
 
 export default TopRoutesSummary;
+

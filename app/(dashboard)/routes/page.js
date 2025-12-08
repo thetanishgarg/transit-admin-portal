@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +29,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Route,
   Clock,
@@ -47,7 +48,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { StopsBuilder } from "@/components/StopsBuilder";
-import { mockRoutes } from "@/lib/mock-data";
+import { getAllRoutes, createRoute as createRouteApi } from "@/lib/api";
 import { toast } from "sonner";
 
 export default function RouteManagementPage() {
@@ -55,6 +56,9 @@ export default function RouteManagementPage() {
   const [openAdd, setOpenAdd] = useState(false);
   const [openBulkUpload, setOpenBulkUpload] = useState(false);
   const [statusFilter, setStatusFilter] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [routes, setRoutes] = useState([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadFile, setUploadFile] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadResult, setUploadResult] = useState(null);
@@ -76,20 +80,37 @@ export default function RouteManagementPage() {
   });
   const [routeStops, setRouteStops] = useState([]);
 
-  const routesList = mockRoutes.map((route) => ({
+  const fetchRoutes = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const data = await getAllRoutes();
+      setRoutes(data.routes || []);
+    } catch (err) {
+      console.error("Failed to fetch routes:", err);
+      toast.error("Failed to load routes");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchRoutes();
+  }, [fetchRoutes]);
+
+  const routesList = routes.map((route) => ({
     id: route.route_id,
     name: route.name,
-    startPoint: route.start_point,
-    endPoint: route.end_point,
-    stops: route.stops.map((s) => s.name).join(", "),
-    distance: route.distance_km,
-    avgDuration: route.avg_duration,
-    dailyPassengers: route.daily_passengers,
-    peakOccupancy: route.peak_occupancy,
+    startPoint: route.stops?.[0]?.name || route.start_point || "-",
+    endPoint: route.stops?.[route.stops?.length - 1]?.name || route.end_point || "-",
+    stops: route.stops?.map((s) => s.name).join(", ") || "-",
+    distance: route.distance_km || "-",
+    avgDuration: route.avg_duration || "-",
+    dailyPassengers: route.daily_passengers || 0,
+    peakOccupancy: route.peak_occupancy || 50,
     status:
-      route.peak_occupancy > 150
+      (route.peak_occupancy || 50) > 150
         ? "overcrowded"
-        : route.peak_occupancy > 100
+        : (route.peak_occupancy || 50) > 100
         ? "good"
         : "optimal",
     lastUpdated: new Date().toLocaleDateString(),
@@ -113,20 +134,41 @@ export default function RouteManagementPage() {
     }
   };
 
-  const handleAddRoute = () => {
-    toast.success("Route created successfully (Demo)");
-    setOpenAdd(false);
-    setNewRoute({
-      name: "",
-      startPoint: "",
-      endPoint: "",
-      distance: "",
-      avgDuration: "",
-      dailyPassengers: "",
-      peakOccupancy: "",
-      status: "optimal",
-    });
-    setRouteStops([]);
+  const handleAddRoute = async () => {
+    setIsSubmitting(true);
+    try {
+      await createRouteApi({
+        name: newRoute.name || `${newRoute.startPoint} - ${newRoute.endPoint}`,
+        farePerKm: 2.5,
+        stops: routeStops.map((stop, idx) => ({
+          name: stop.name,
+          lat: stop.lat || 0,
+          lng: stop.lng || 0,
+          sequence: idx + 1,
+        })),
+      });
+      
+      toast.success("Route created successfully");
+      setOpenAdd(false);
+      setNewRoute({
+        name: "",
+        startPoint: "",
+        endPoint: "",
+        distance: "",
+        avgDuration: "",
+        dailyPassengers: "",
+        peakOccupancy: "",
+        status: "optimal",
+      });
+      setRouteStops([]);
+      fetchRoutes();
+    } catch (error) {
+      toast.error("Failed to create route", {
+        description: error.message,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleBulkUpload = async () => {

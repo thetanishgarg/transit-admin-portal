@@ -19,8 +19,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { updateConductor } from "@/lib/api";
 
-export default function EditConductorModal({ isOpen, onClose, conductor }) {
+export default function EditConductorModal({ isOpen, onClose, conductor, onSuccess }) {
   const [formData, setFormData] = useState({
     conductor_id: "",
     name: "",
@@ -28,6 +29,7 @@ export default function EditConductorModal({ isOpen, onClose, conductor }) {
     license_no: "",
     status: "",
   });
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     if (conductor) {
@@ -41,10 +43,28 @@ export default function EditConductorModal({ isOpen, onClose, conductor }) {
     }
   }, [conductor]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    toast.success("Conductor updated successfully (Demo)");
-    onClose();
+    setIsLoading(true);
+
+    try {
+      await updateConductor(formData.conductor_id, {
+        name: formData.name,
+        phone: formData.phone,
+        license_no: formData.license_no,
+        status: formData.status === "On Duty" ? "active" : "inactive",
+      });
+
+      toast.success("Conductor updated successfully");
+      onClose();
+      onSuccess?.();
+    } catch (error) {
+      toast.error("Failed to update conductor", {
+        description: error.message,
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -106,13 +126,16 @@ export default function EditConductorModal({ isOpen, onClose, conductor }) {
             </Select>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
               Cancel
             </Button>
-            <Button type="submit">Save Changes</Button>
+            <Button type="submit" disabled={isLoading}>
+              {isLoading ? "Saving..." : "Save Changes"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
   );
 }
+

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,12 +21,29 @@ import {
     ArrowUpRight,
     ArrowDownRight,
 } from "lucide-react";
-import { mockRoutes } from "@/lib/mock-data";
+import { getAllRoutes } from "@/lib/api";
 import { useDemandAnalysis } from "@/lib/useDemandAnalysis";
 import { DemandChart } from "@/components/DemandChart";
 
 export default function DemandAnalysisPage() {
-    const [selectedRouteId, setSelectedRouteId] = useState("R-001");
+    const [selectedRouteId, setSelectedRouteId] = useState("");
+    const [routes, setRoutes] = useState([]);
+
+    useEffect(() => {
+        const fetchRoutes = async () => {
+            try {
+                const data = await getAllRoutes();
+                const routeList = data.routes || [];
+                setRoutes(routeList);
+                if (routeList.length > 0 && !selectedRouteId) {
+                    setSelectedRouteId(routeList[0].route_id);
+                }
+            } catch (err) {
+                console.error("Failed to fetch routes:", err);
+            }
+        };
+        fetchRoutes();
+    }, []);
 
     // Use the custom hook to fetch demand data
     const { data, summary, routeName, capacity, isLoading, error } = useDemandAnalysis(
@@ -114,13 +131,15 @@ export default function DemandAnalysisPage() {
                                 <SelectValue placeholder="Select a route" />
                             </SelectTrigger>
                             <SelectContent>
-                                {mockRoutes.map((route) => (
+                                {routes.map((route) => (
                                     <SelectItem key={route.route_id} value={route.route_id}>
                                         <div className="flex items-center gap-2">
                                             <span>{route.name}</span>
-                                            <Badge variant="outline" className="text-xs">
-                                                {route.distance_km} km
-                                            </Badge>
+                                            {route.distance_km && (
+                                                <Badge variant="outline" className="text-xs">
+                                                    {route.distance_km} km
+                                                </Badge>
+                                            )}
                                         </div>
                                     </SelectItem>
                                 ))}
