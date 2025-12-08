@@ -6,6 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Bus, Users, Clock, MapPin } from "lucide-react";
 import { getRealtimeAnalytics } from "@/lib/api";
 
+import FormattedTime from "@/components/FormattedTime";
+
 const StatsOverview = () => {
   const [analytics, setAnalytics] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -109,7 +111,7 @@ const StatsOverview = () => {
                 <p className="text-xs text-muted-foreground">{stat.subtitle}</p>
               </div>
               <span className="text-[10px] text-muted-foreground/60">
-                Updated: {timestamp}
+                Updated: <FormattedTime />
               </span>
             </div>
           </CardContent>

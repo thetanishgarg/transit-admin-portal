@@ -8,6 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Clock, MapPin, Users, Bus } from "lucide-react";
 import { getLiveBuses } from "@/lib/api";
 
+import FormattedTime from "@/components/FormattedTime";
+
 const LiveBusFeed = () => {
   const [buses, setBuses] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
