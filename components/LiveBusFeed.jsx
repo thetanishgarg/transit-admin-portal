@@ -6,6 +6,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Clock, MapPin, Users } from "lucide-react";
 import { mockBuses } from "@/lib/mock-data";
 
+import FormattedTime from "@/components/FormattedTime";
+
 const LiveBusFeed = () => {
   const buses = mockBuses;
 
@@ -43,11 +45,8 @@ const LiveBusFeed = () => {
                       {bus.speed_kmph > 0 ? "Moving" : "Stopped"}
                     </Badge>
                   </div>
-                  <span className="text-[10px] text-muted-foreground">
-                    {new Date(bus.last_update).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                  <span className="text-[10px] text-muted-foreground min-w-[50px] text-right">
+                    <FormattedTime date={bus.last_update} />
                   </span>
                 </div>
 
