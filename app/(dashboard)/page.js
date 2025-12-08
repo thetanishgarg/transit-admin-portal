@@ -9,6 +9,7 @@ import TopRoutesSummary from "@/components/TopRoutesSummary";
 import { Button } from "@/components/ui/button";
 import { RefreshCw, PauseCircle, PlayCircle } from "lucide-react";
 import { toast } from "sonner";
+import FormattedTime from "@/components/FormattedTime";
 
 export default function DashboardPage() {
   const [isLive, setIsLive] = useState(true);
@@ -37,7 +38,7 @@ export default function DashboardPage() {
           <p className="text-sm text-muted-foreground flex items-center gap-2">
             Real-time Operations Center
             <span className="inline-block w-1 h-1 rounded-full bg-muted-foreground"></span>
-            Last updated: {lastUpdated.toLocaleTimeString()}
+            Last updated: <FormattedTime date={lastUpdated} />
           </p>
         </div>
 

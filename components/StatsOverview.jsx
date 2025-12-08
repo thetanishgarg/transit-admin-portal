@@ -5,9 +5,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Bus, Users, Clock, MapPin } from "lucide-react";
 import { mockRealtimeAnalytics } from "@/lib/mock-data";
 
+import FormattedTime from "@/components/FormattedTime";
+
 const StatsOverview = () => {
   const analytics = mockRealtimeAnalytics;
-  const timestamp = new Date().toLocaleTimeString();
 
   const stats = [
     {
@@ -66,7 +67,7 @@ const StatsOverview = () => {
                 <p className="text-xs text-muted-foreground">{stat.subtitle}</p>
               </div>
               <span className="text-[10px] text-muted-foreground/60">
-                Updated: {timestamp}
+                Updated: <FormattedTime />
               </span>
             </div>
           </CardContent>

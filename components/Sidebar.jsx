@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Bus, MapPin, BarChart3, Menu, X, Route, Clock, TrendingUp } from "lucide-react";
+import FormattedTime from "@/components/FormattedTime";
 
 const Sidebar = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -144,7 +145,7 @@ const Sidebar = () => {
           <div className="p-4 border-t border-border">
             <div className="flex items-center space-x-2 text-xs text-muted-foreground">
               <Clock className="h-4 w-4" />
-              <span>Last updated: {new Date().toLocaleTimeString()}</span>
+              <span>Last updated: <FormattedTime /></span>
             </div>
           </div>
         </div>

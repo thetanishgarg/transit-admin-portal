@@ -13,6 +13,7 @@ import {
   Map as MapIcon,
   Minimize,
   Expand,
+  Globe,
 } from "lucide-react";
 import {
   Tooltip,
@@ -22,12 +23,14 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { mockRoutes, mockBuses } from "@/lib/mock-data";
+import OlaMap from "./OlaMap";
 
 const NetworkGraphView = () => {
   const [zoom, setZoom] = useState(1);
   const [viewMode, setViewMode] = useState("macro");
   const [selectedMacroEdge, setSelectedMacroEdge] = useState(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const [activeTab, setActiveTab] = useState("network"); // 'network' or 'map'
 
   const routes = mockRoutes;
   const buses = mockBuses;
@@ -151,7 +154,7 @@ const NetworkGraphView = () => {
     >
       <CardHeader className="flex flex-row items-center justify-between pb-2 bg-card z-10 border-b">
         <div className="flex items-center space-x-2">
-          {viewMode === "micro" && (
+          {viewMode === "micro" && activeTab === "network" && (
             <Button
               variant="ghost"
               size="icon"
@@ -162,47 +165,78 @@ const NetworkGraphView = () => {
             </Button>
           )}
           <CardTitle className="flex items-center space-x-2">
-            {viewMode === "macro" ? (
-              <MapIcon className="h-5 w-5 text-primary" />
+            {activeTab === "network" ? (
+              viewMode === "macro" ? (
+                <Network className="h-5 w-5 text-primary" />
+              ) : (
+                <Network className="h-5 w-5 text-primary" />
+              )
             ) : (
-              <Network className="h-5 w-5 text-primary" />
+              <Globe className="h-5 w-5 text-primary" />
             )}
             <span>
-              {viewMode === "macro"
-                ? "Inter-City Network"
-                : `Route Details: ${selectedMacroEdge?.from} ↔ ${selectedMacroEdge?.to}`}
+              {activeTab === "network"
+                ? viewMode === "macro"
+                  ? "Inter-City Network"
+                  : `Route Details: ${selectedMacroEdge?.from} ↔ ${selectedMacroEdge?.to}`
+                : "Live Map View"}
             </span>
             <Badge variant="outline" className="ml-2">
               {buses.length} Active
             </Badge>
           </CardTitle>
         </div>
-        <div className="flex gap-2">
-          <Button
-            size="icon"
-            variant="outline"
-            className="h-8 w-8"
-            onClick={() => setZoom((z) => Math.max(0.5, z - 0.1))}
-          >
-            <ZoomOut className="h-4 w-4" />
-          </Button>
-          <Button
-            size="icon"
-            variant="outline"
-            className="h-8 w-8"
-            onClick={() => setZoom((z) => Math.min(2, z + 0.1))}
-          >
-            <ZoomIn className="h-4 w-4" />
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8"
-            onClick={() => setZoom(1)}
-          >
-            <Maximize className="h-3 w-3 mr-1" />
-            Fit
-          </Button>
+        <div className="flex gap-2 items-center">
+          <div className="flex bg-muted rounded-lg p-1 mr-2">
+            <Button
+              variant={activeTab === "network" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => setActiveTab("network")}
+            >
+              <Network className="h-3 w-3 mr-1" />
+              Network
+            </Button>
+            <Button
+              variant={activeTab === "map" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => setActiveTab("map")}
+            >
+              <MapIcon className="h-3 w-3 mr-1" />
+              Map
+            </Button>
+          </div>
+
+          {activeTab === "network" && (
+            <>
+              <Button
+                size="icon"
+                variant="outline"
+                className="h-8 w-8"
+                onClick={() => setZoom((z) => Math.max(0.5, z - 0.1))}
+              >
+                <ZoomOut className="h-4 w-4" />
+              </Button>
+              <Button
+                size="icon"
+                variant="outline"
+                className="h-8 w-8"
+                onClick={() => setZoom((z) => Math.min(2, z + 0.1))}
+              >
+                <ZoomIn className="h-4 w-4" />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8"
+                onClick={() => setZoom(1)}
+              >
+                <Maximize className="h-3 w-3 mr-1" />
+                Fit
+              </Button>
+            </>
+          )}
           <Button
             size="icon"
             variant="ghost"
@@ -218,162 +252,168 @@ const NetworkGraphView = () => {
         </div>
       </CardHeader>
       <CardContent className="flex-1 min-h-[500px] p-0 relative bg-slate-50 dark:bg-slate-950 overflow-hidden">
-        <div className="absolute inset-0 overflow-auto flex items-center justify-center">
-          <svg
-            className="h-full"
-            style={{
-              width: currentWidth,
-              minWidth: "100%",
-              transform: `scale(${zoom})`,
-              transformOrigin: "center center",
-              transition: "transform 0.2s",
-            }}
-            viewBox={`0 0 ${currentWidth} 1000`}
-          >
-            {/* Grid Pattern */}
-            <defs>
-              <pattern
-                id="grid"
-                width="40"
-                height="40"
-                patternUnits="userSpaceOnUse"
-              >
-                <path
-                  d="M 40 0 L 0 0 0 40"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeOpacity="0.05"
-                  strokeWidth="1"
-                />
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#grid)" />
-
-            {/* Edges */}
-            {currentEdges.map((edge) => {
-              const startNode = currentNodes[edge.from];
-              const endNode = currentNodes[edge.to];
-              if (!startNode || !endNode) return null;
-
-              return (
-                <g
-                  key={`${edge.from}-${edge.to}`}
-                  onClick={() => handleEdgeClick(edge)}
-                  className="cursor-pointer hover:opacity-80 transition-opacity group"
+        {activeTab === "map" ? (
+          <OlaMap />
+        ) : (
+          <div className="absolute inset-0 overflow-auto flex items-center justify-center">
+            <svg
+              className="h-full"
+              style={{
+                width: currentWidth,
+                minWidth: "100%",
+                transform: `scale(${zoom})`,
+                transformOrigin: "center center",
+                transition: "transform 0.2s",
+              }}
+              viewBox={`0 0 ${currentWidth} 1000`}
+            >
+              {/* Grid Pattern */}
+              <defs>
+                <pattern
+                  id="grid"
+                  width="40"
+                  height="40"
+                  patternUnits="userSpaceOnUse"
                 >
-                  <line
-                    x1={startNode.x}
-                    y1={startNode.y}
-                    x2={endNode.x}
-                    y2={endNode.y}
-                    stroke="#6366f1"
-                    strokeWidth="6"
-                    strokeLinecap="round"
-                    className="group-hover:stroke-indigo-400 transition-colors"
+                  <path
+                    d="M 40 0 L 0 0 0 40"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeOpacity="0.05"
+                    strokeWidth="1"
                   />
-                  <line
-                    x1={startNode.x}
-                    y1={startNode.y}
-                    x2={endNode.x}
-                    y2={endNode.y}
-                    stroke="transparent"
-                    strokeWidth="30"
-                  />
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill="url(#grid)" />
+
+              {/* Edges */}
+              {currentEdges.map((edge) => {
+                const startNode = currentNodes[edge.from];
+                const endNode = currentNodes[edge.to];
+                if (!startNode || !endNode) return null;
+
+                return (
+                  <g
+                    key={`${edge.from}-${edge.to}`}
+                    onClick={() => handleEdgeClick(edge)}
+                    className="cursor-pointer hover:opacity-80 transition-opacity group"
+                  >
+                    <line
+                      x1={startNode.x}
+                      y1={startNode.y}
+                      x2={endNode.x}
+                      y2={endNode.y}
+                      stroke="#6366f1"
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                      className="group-hover:stroke-indigo-400 transition-colors"
+                    />
+                    <line
+                      x1={startNode.x}
+                      y1={startNode.y}
+                      x2={endNode.x}
+                      y2={endNode.y}
+                      stroke="transparent"
+                      strokeWidth="30"
+                    />
+                    <circle
+                      cx={(startNode.x + endNode.x) / 2}
+                      cy={(startNode.y + endNode.y) / 2}
+                      r="14"
+                      fill="white"
+                      stroke="#6366f1"
+                      strokeWidth="2"
+                    />
+                    <text
+                      x={(startNode.x + endNode.x) / 2}
+                      y={(startNode.y + endNode.y) / 2}
+                      dy="5"
+                      textAnchor="middle"
+                      className="text-[10px] font-bold fill-indigo-600 pointer-events-none"
+                    >
+                      {edge.routes.length}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* Nodes */}
+              {Object.values(currentNodes).map((node) => (
+                <g key={node.id} transform={`translate(${node.x}, ${node.y})`}>
                   <circle
-                    cx={(startNode.x + endNode.x) / 2}
-                    cy={(startNode.y + endNode.y) / 2}
-                    r="14"
-                    fill="white"
-                    stroke="#6366f1"
+                    r={12}
+                    fill="#1e293b"
+                    stroke="white"
                     strokeWidth="2"
+                    className="z-10 shadow-sm"
                   />
                   <text
-                    x={(startNode.x + endNode.x) / 2}
-                    y={(startNode.y + endNode.y) / 2}
-                    dy="5"
+                    y={28}
                     textAnchor="middle"
-                    className="text-[10px] font-bold fill-indigo-600 pointer-events-none"
+                    className="text-sm fill-foreground font-bold pointer-events-none"
+                    style={{ textShadow: "0 1px 2px rgba(255,255,255,0.8)" }}
                   >
-                    {edge.routes.length}
+                    {node.name}
                   </text>
                 </g>
-              );
-            })}
+              ))}
 
-            {/* Nodes */}
-            {Object.values(currentNodes).map((node) => (
-              <g key={node.id} transform={`translate(${node.x}, ${node.y})`}>
-                <circle
-                  r={12}
-                  fill="#1e293b"
-                  stroke="white"
-                  strokeWidth="2"
-                  className="z-10 shadow-sm"
-                />
-                <text
-                  y={28}
-                  textAnchor="middle"
-                  className="text-sm fill-foreground font-bold pointer-events-none"
-                  style={{ textShadow: "0 1px 2px rgba(255,255,255,0.8)" }}
-                >
-                  {node.name}
-                </text>
-              </g>
-            ))}
+              {/* Buses */}
+              {buses.slice(0, 5).map((bus, idx) => {
+                const route = routes.find((r) => r.route_id === bus.route_id);
+                if (!route) return null;
 
-            {/* Buses */}
-            {buses.slice(0, 5).map((bus, idx) => {
-              const route = routes.find((r) => r.route_id === bus.route_id);
-              if (!route) return null;
+                const startNode = currentNodes[route.stops[0].name.toLowerCase().trim()];
+                const endNode = currentNodes[route.stops[route.stops.length - 1].name.toLowerCase().trim()];
+                if (!startNode || !endNode) return null;
 
-              const startNode = currentNodes[route.stops[0].name.toLowerCase().trim()];
-              const endNode = currentNodes[route.stops[route.stops.length - 1].name.toLowerCase().trim()];
-              if (!startNode || !endNode) return null;
+                const ratio = 0.3 + (idx * 0.15);
+                const x = startNode.x + (endNode.x - startNode.x) * ratio;
+                const y = startNode.y + (endNode.y - startNode.y) * ratio;
 
-              const ratio = 0.3 + (idx * 0.15);
-              const x = startNode.x + (endNode.x - startNode.x) * ratio;
-              const y = startNode.y + (endNode.y - startNode.y) * ratio;
+                const isCrowded = bus.passenger_load_pct > 90;
+                const isModerate = bus.passenger_load_pct > 70;
+                const color = isCrowded
+                  ? "#ef4444"
+                  : isModerate
+                  ? "#f59e0b"
+                  : "#22c55e";
 
-              const isCrowded = bus.passenger_load_pct > 90;
-              const isModerate = bus.passenger_load_pct > 70;
-              const color = isCrowded
-                ? "#ef4444"
-                : isModerate
-                ? "#f59e0b"
-                : "#22c55e";
-
-              return (
-                <TooltipProvider key={bus.bus_id}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <g
-                        className="cursor-pointer"
-                        style={{ transform: `translate(${x}px, ${y}px)` }}
-                      >
-                        <circle r={6} fill={color} stroke="white" strokeWidth="2" />
-                      </g>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <div className="font-bold">{bus.bus_id}</div>
-                      <div className="text-xs">{bus.route_name}</div>
-                      <div className="text-xs">
-                        Load: {Math.round(bus.passenger_load_pct)}%
-                      </div>
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              );
-            })}
-          </svg>
-        </div>
+                return (
+                  <TooltipProvider key={bus.bus_id}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <g
+                          className="cursor-pointer"
+                          style={{ transform: `translate(${x}px, ${y}px)` }}
+                        >
+                          <circle r={6} fill={color} stroke="white" strokeWidth="2" />
+                        </g>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <div className="font-bold">{bus.bus_id}</div>
+                        <div className="text-xs">{bus.route_name}</div>
+                        <div className="text-xs">
+                          Load: {Math.round(bus.passenger_load_pct)}%
+                        </div>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                );
+              })}
+            </svg>
+          </div>
+        )}
 
         {/* Legend */}
-        <div className="absolute bottom-4 left-4 bg-background/90 backdrop-blur p-3 rounded-lg border shadow-sm text-xs z-20">
-          <div className="font-semibold mb-2">Major Connections</div>
-          <div className="text-muted-foreground">
-            Click on a connection line to see detailed routes.
+        {activeTab === "network" && (
+          <div className="absolute bottom-4 left-4 bg-background/90 backdrop-blur p-3 rounded-lg border shadow-sm text-xs z-20">
+            <div className="font-semibold mb-2">Major Connections</div>
+            <div className="text-muted-foreground">
+              Click on a connection line to see detailed routes.
+            </div>
           </div>
-        </div>
+        )}
       </CardContent>
     </Card>
   );
