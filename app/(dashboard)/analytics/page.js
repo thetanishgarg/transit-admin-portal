@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +29,9 @@ import {
 import { getTicketAnalytics, getRoutePerformance, getAllRoutes } from "@/lib/api";
 
 export default function AnalyticsPage() {
+  const searchParams = useSearchParams();
+  const routeIdParam = searchParams.get("route_id");
+
   // Route Performance
   const [selectedRoute, setSelectedRoute] = useState("all");
   // Ticket Analytics
@@ -50,7 +54,17 @@ export default function AnalyticsPage() {
         ]);
         setTicketData(ticketRes);
         setRoutePerformance(perfRes.performance || []);
-        setRoutes(routesRes.routes || []);
+        
+        const fetchedRoutes = routesRes.routes || [];
+        setRoutes(fetchedRoutes);
+
+        // Handle deep link param
+        if (routeIdParam) {
+          const matchedRoute = fetchedRoutes.find(r => r.route_id === routeIdParam);
+          if (matchedRoute) {
+            setSelectedRoute(matchedRoute.name);
+          }
+        }
       } catch (err) {
         console.error("Failed to fetch analytics:", err);
       } finally {
@@ -58,7 +72,7 @@ export default function AnalyticsPage() {
       }
     };
     fetchData();
-  }, []);
+  }, [routeIdParam]);
 
   // Filter route performance
   const filteredPerformance =
@@ -86,6 +100,16 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
+      {isLoading ? (
+        <div className="space-y-4">
+          <Skeleton className="h-[200px] w-full rounded-xl" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Skeleton className="h-[150px] w-full rounded-xl" />
+            <Skeleton className="h-[150px] w-full rounded-xl" />
+            <Skeleton className="h-[150px] w-full rounded-xl" />
+          </div>
+        </div>
+      ) : (
       <Tabs defaultValue="route-performance" className="space-y-4">
         <TabsList>
           <TabsTrigger value="route-performance">Route Performance</TabsTrigger>
@@ -361,6 +385,7 @@ export default function AnalyticsPage() {
           </div>
         </TabsContent>
       </Tabs>
+      )}
     </div>
   );
 }

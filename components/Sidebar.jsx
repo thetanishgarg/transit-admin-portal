@@ -31,12 +31,12 @@ const Sidebar = () => {
       icon: Route,
       description: "Manage routes & schedules",
     },
-    // {
-    //   name: "Analytics",
-    //   href: "/analytics",
-    //   icon: BarChart3,
-    //   description: "Insights & predictions",
-    // },
+    {
+      name: "Analytics",
+      href: "/analytics",
+      icon: BarChart3,
+      description: "Insights & predictions",
+    },
     {
       name: "Demand Analysis",
       href: "/demand-analysis",

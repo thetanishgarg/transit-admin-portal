@@ -131,6 +131,8 @@ export default function FleetManagementPage() {
         isOpen={isEditBusOpen}
         onClose={() => setIsEditBusOpen(false)}
         bus={selectedBus}
+        drivers={drivers}
+        conductors={conductors}
         onSuccess={fetchData}
       />
       <CreateDriverModal
