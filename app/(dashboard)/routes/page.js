@@ -37,6 +37,7 @@ import {
   ChevronRight,
   RefreshCw,
   ArrowUpDown,
+  Edit,
 } from "lucide-react";
 import { getAllRoutes, createRoute as createRouteApi, bulkUploadRoutes, deleteRoute, updateRoute } from "@/lib/api";
 import { toast } from "sonner";
@@ -422,7 +423,7 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium">Distance (km) *</label>
+                  <label className="text-sm font-medium">End Point Distance (km) *</label>
                   <Input
                     type="number"
                     placeholder="e.g., 74"
@@ -431,67 +432,6 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                       setNewRoute({ ...newRoute, distance: e.target.value })
                     }
                   />
-                </div>
-
-                <div>
-                  <label className="text-sm font-medium">Avg Duration *</label>
-                  <Input
-                    placeholder="e.g., 1h 45m"
-                    value={newRoute.avgDuration}
-                    onChange={(e) =>
-                      setNewRoute({ ...newRoute, avgDuration: e.target.value })
-                    }
-                  />
-                </div>
-
-                <div>
-                  <label className="text-sm font-medium">
-                    Daily Passengers *
-                  </label>
-                  <Input
-                    type="number"
-                    placeholder="e.g., 2400"
-                    value={newRoute.dailyPassengers}
-                    onChange={(e) =>
-                      setNewRoute({
-                        ...newRoute,
-                        dailyPassengers: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-
-                <div>
-                  <label className="text-sm font-medium">
-                    Peak Occupancy (%) *
-                  </label>
-                  <Input
-                    type="number"
-                    placeholder="e.g., 145"
-                    value={newRoute.peakOccupancy}
-                    onChange={(e) =>
-                      setNewRoute({ ...newRoute, peakOccupancy: e.target.value })
-                    }
-                  />
-                </div>
-
-                <div className="col-span-2">
-                  <label className="text-sm font-medium">Status</label>
-                  <Select
-                    value={newRoute.status}
-                    onValueChange={(v) =>
-                      setNewRoute({ ...newRoute, status: v })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="optimal">Optimal</SelectItem>
-                      <SelectItem value="good">Good</SelectItem>
-                      <SelectItem value="overcrowded">Overcrowded</SelectItem>
-                    </SelectContent>
-                  </Select>
                 </div>
               </div>
 
@@ -857,6 +797,26 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                                       {route.stops[0]?.name} → {route.stops[route.stops.length - 1]?.name}
                                     </span>
                                   </div>
+
+                                  {/* Buses Section */}
+                                  {route.buses && route.buses.length > 0 && (
+                                    <div className="mt-6 pt-3 border-t border-border/50">
+                                      <div className="text-xs font-medium mb-3">Assigned Buses:</div>
+                                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                                        {route.buses.map((bus, idx) => (
+                                          <div key={idx} className="bg-background border rounded-md p-2.5 flex items-center gap-2">
+                                            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                                              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-bus"><path d="M8 6v6" /><path d="M15 6v6" /><path d="M2 12h19.6" /><path d="M18 21v-2" /><path d="M15 21v-2" /><path d="M2 12v3a4 4 0 0 0 4 4h12a4 4 0 0 0 4-4v-3" /><path d="M6 12v-2" /><path d="M18 12v-2" /><path d="M4 12V3a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v9" /></svg>
+                                            </div>
+                                            <div className="overflow-hidden">
+                                              <div className="text-xs font-semibold truncate">{bus.busName}</div>
+                                              <div className="text-[10px] text-muted-foreground truncate">{bus.busId}</div>
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
                                 </td>
                               </tr>
                             )}
