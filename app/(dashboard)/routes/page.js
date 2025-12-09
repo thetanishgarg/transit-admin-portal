@@ -22,14 +22,7 @@ import {
   DialogFooter,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuCheckboxItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Route,
@@ -38,7 +31,6 @@ import {
   Plus,
   Edit,
   TrendingUp,
-  Filter,
   Upload,
   FileText,
   Download,
@@ -46,7 +38,11 @@ import {
   CheckCircle,
   AlertCircle,
   Table,
+  Search,
+  ChevronLeft,
+  ChevronRight,
   RefreshCw,
+  ArrowUpDown,
 } from "lucide-react";
 import { getAllRoutes, createRoute as createRouteApi, bulkUploadRoutes, deleteRoute, updateRoute, getRouteSchedule, getDemandAnalysis } from "@/lib/api";
 import { toast } from "sonner";
@@ -58,7 +54,6 @@ export default function RouteManagementPage() {
   const [openAdd, setOpenAdd] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [openBulkUpload, setOpenBulkUpload] = useState(false);
-  const [statusFilter, setStatusFilter] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [routes, setRoutes] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -70,7 +65,12 @@ export default function RouteManagementPage() {
   const [dbRoutes, setDbRoutes] = useState([]);
   const [isLoadingRoutes, setIsLoadingRoutes] = useState(false);
   const [expandedRoutes, setExpandedRoutes] = useState(new Set());
-  
+  const [routeSearchQuery, setRouteSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [sortConfig, setSortConfig] = useState({ key: 'route_id', direction: 'asc' });
+  const ITEMS_PER_PAGE = 25;
+
   // Schedule & Optimization state
   const [scheduleData, setScheduleData] = useState([]);
   const [isLoadingSchedule, setIsLoadingSchedule] = useState(false);
@@ -158,15 +158,12 @@ export default function RouteManagementPage() {
       (route.peak_occupancy || 50) > 150
         ? "overcrowded"
         : (route.peak_occupancy || 50) > 100
-        ? "good"
-        : "optimal",
+          ? "good"
+          : "optimal",
     lastUpdated: new Date().toLocaleDateString(),
   }));
 
-  const filteredRoutes = routesList.filter((r) => {
-    if (statusFilter && r.status !== statusFilter) return false;
-    return true;
-  });
+  const filteredRoutes = routesList;
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -192,7 +189,7 @@ export default function RouteManagementPage() {
       peakOccupancy: route.peakOccupancy,
       status: route.status === "active" ? "optimal" : route.status, // Map generic status if needed
     });
-    
+
     // Map existing stops to builder format
     const existingStops = route.stopsList.map(stop => ({
       name: stop.name,
@@ -201,7 +198,7 @@ export default function RouteManagementPage() {
       id: Math.random().toString(36).substr(2, 9) // temporary ID for frontend key
     }));
     setRouteStops(existingStops);
-    
+
     setIsEditMode(true);
     setOpenAdd(true);
   };
@@ -230,7 +227,7 @@ export default function RouteManagementPage() {
         await createRouteApi(routeData);
         toast.success("Route created successfully");
       }
-      
+
       setOpenAdd(false);
       setIsEditMode(false);
       setNewRoute({
@@ -297,7 +294,7 @@ export default function RouteManagementPage() {
     const csvContent = `routeId,name,farePerKm,status,stops
 RT001,"Jalandhar → Amritsar Express",2.5,active,"[{\"name\":\"Jalandhar Bus Stand\",\"lat\":31.3260,\"lng\":75.5762,\"sequence\":1},{\"name\":\"Phagwara\",\"lat\":31.2240,\"lng\":75.7708,\"sequence\":2},{\"name\":\"Amritsar Bus Stand\",\"lat\":31.6340,\"lng\":74.8723,\"sequence\":3}]"
 RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
-    
+
     const blob = new Blob([csvContent], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -319,45 +316,6 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
         </div>
 
         <div className="flex gap-2">
-          {/* FILTER DROPDOWN */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline">
-                <Filter className="h-4 w-4 mr-2" />
-                Filter
-                {statusFilter && (
-                  <Badge variant="secondary" className="ml-2 h-5 px-1.5">
-                    1
-                  </Badge>
-                )}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-48">
-              <DropdownMenuLabel>Status Filter</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {["optimal", "good", "overcrowded"].map((s) => (
-                <DropdownMenuCheckboxItem
-                  key={s}
-                  checked={statusFilter === s}
-                  onCheckedChange={() =>
-                    setStatusFilter(statusFilter === s ? null : s)
-                  }
-                >
-                  {s}
-                </DropdownMenuCheckboxItem>
-              ))}
-              <DropdownMenuSeparator />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full"
-                onClick={() => setStatusFilter(null)}
-              >
-                Clear Filter
-              </Button>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
           {/* BULK UPLOAD DIALOG */}
           <Dialog open={openBulkUpload} onOpenChange={(open) => {
             setOpenBulkUpload(open);
@@ -414,11 +372,10 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
 
                 {/* Upload Result */}
                 {uploadResult && (
-                  <div className={`p-4 rounded-lg ${
-                    uploadResult.error
-                      ? "bg-destructive/10 text-destructive"
-                      : "bg-green-500/10 text-green-600"
-                  }`}>
+                  <div className={`p-4 rounded-lg ${uploadResult.error
+                    ? "bg-destructive/10 text-destructive"
+                    : "bg-green-500/10 text-green-600"
+                    }`}>
                     {uploadResult.error ? (
                       <div className="flex items-center gap-2">
                         <AlertCircle className="h-5 w-5" />
@@ -650,11 +607,10 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                 filteredRoutes.map((route) => (
                   <Card
                     key={route.id}
-                    className={`cursor-pointer transition-all ${
-                      selectedRoute === route.id
-                        ? "border-primary shadow-md"
-                        : "hover:shadow-sm"
-                    }`}
+                    className={`cursor-pointer transition-all ${selectedRoute === route.id
+                      ? "border-primary shadow-md"
+                      : "hover:shadow-sm"
+                      }`}
                     onClick={() =>
                       setSelectedRoute(
                         selectedRoute === route.id ? null : route.id
@@ -786,11 +742,11 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                     <span className="font-semibold">
                       {filteredRoutes.length > 0
                         ? Math.round(
-                            filteredRoutes.reduce(
-                              (sum, r) => sum + r.peakOccupancy,
-                              0
-                            ) / filteredRoutes.length
-                          )
+                          filteredRoutes.reduce(
+                            (sum, r) => sum + r.peakOccupancy,
+                            0
+                          ) / filteredRoutes.length
+                        )
                         : 0}
                       %
                     </span>
@@ -915,20 +871,20 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                           <div>
                             <div className="font-medium text-red-900">Increase Frequency during Peak Hours</div>
                             <p className="text-sm text-red-700">
-                              High demand detected at {optimizationData.data.filter(d => d.requiredBuses > 1).map(d => d.time).join(", ")}. 
+                              High demand detected at {optimizationData.data.filter(d => d.requiredBuses > 1).map(d => d.time).join(", ")}.
                               deployed {Math.max(...optimizationData.data.map(d => d.requiredBuses)) - 1} extra buses to match demand.
                             </p>
                           </div>
                         </div>
                       )}
-                      
+
                       {optimizationData.data.some(d => d.passengers < 15) && (
                         <div className="flex items-start gap-3 p-3 rounded-md bg-amber-50 border border-amber-100">
                           <CheckCircle className="h-5 w-5 text-amber-600 mt-0.5" />
                           <div>
                             <div className="font-medium text-amber-900">Reduce Frequency during Off-Peak</div>
                             <p className="text-sm text-amber-700">
-                              Low occupancy detected at {optimizationData.data.filter(d => d.passengers < 15).map(d => d.time).slice(0, 5).join(", ")}. 
+                              Low occupancy detected at {optimizationData.data.filter(d => d.passengers < 15).map(d => d.time).slice(0, 5).join(", ")}.
                               Consider merging trips to save operational costs.
                             </p>
                           </div>
@@ -940,7 +896,7 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                         <div>
                           <div className="font-medium text-blue-900">Dynamic Pricing Opportunity</div>
                           <p className="text-sm text-blue-700">
-                            Demand pattern suggests potential for dynamic pricing. 
+                            Demand pattern suggests potential for dynamic pricing.
                             Increasing fare by 10% during 08:00-10:00 could revenue without affecting ridership.
                           </p>
                         </div>
@@ -957,9 +913,93 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
         <TabsContent value="routes-data">
           <Card>
             <CardHeader>
-              <div className="flex justify-between items-center">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <CardTitle>All Routes from Database</CardTitle>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {/* Search Input with Autocomplete */}
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
+                    <Input
+                      placeholder="Search routes..."
+                      value={routeSearchQuery}
+                      onChange={(e) => {
+                        setRouteSearchQuery(e.target.value);
+                        setCurrentPage(1);
+                        setShowSuggestions(true);
+                      }}
+                      onFocus={() => setShowSuggestions(true)}
+                      onBlur={() => {
+                        // Delay to allow click on suggestion
+                        setTimeout(() => setShowSuggestions(false), 200);
+                      }}
+                      className="pl-10 w-64"
+                    />
+                    {/* Autocomplete Suggestions Dropdown */}
+                    {showSuggestions && routeSearchQuery.trim() && dbRoutes.length > 0 && (
+                      <div className="absolute top-full left-0 right-0 mt-1 bg-popover border rounded-lg shadow-lg z-50 max-h-64 overflow-y-auto">
+                        {(() => {
+                          const query = routeSearchQuery.toLowerCase();
+                          const suggestions = dbRoutes
+                            .filter(route =>
+                              route.route_id?.toLowerCase().includes(query) ||
+                              route.name?.toLowerCase().includes(query) ||
+                              route.status?.toLowerCase().includes(query)
+                            )
+                            .slice(0, 8); // Limit suggestions
+
+                          if (suggestions.length === 0) {
+                            return (
+                              <div className="px-3 py-2 text-sm text-muted-foreground">
+                                No matching routes found
+                              </div>
+                            );
+                          }
+
+                          return suggestions.map((route) => {
+                            // Highlight matching text
+                            const highlightMatch = (text) => {
+                              if (!text) return text;
+                              const index = text.toLowerCase().indexOf(query);
+                              if (index === -1) return text;
+                              return (
+                                <>
+                                  {text.slice(0, index)}
+                                  <span className="bg-primary/10 text-primary font-semibold">
+                                    {text.slice(index, index + query.length)}
+                                  </span>
+                                  {text.slice(index + query.length)}
+                                </>
+                              );
+                            };
+
+                            return (
+                              <div
+                                key={route.route_id}
+                                className="px-3 py-2 hover:bg-accent cursor-pointer border-b last:border-b-0 flex items-center justify-between gap-2"
+                                onClick={() => {
+                                  setRouteSearchQuery(route.name || route.route_id);
+                                  setShowSuggestions(false);
+                                  setCurrentPage(1);
+                                }}
+                              >
+                                <div className="flex-1 min-w-0">
+                                  <div className="text-sm font-medium truncate">
+                                    {highlightMatch(route.name)}
+                                  </div>
+                                  <div className="text-xs text-muted-foreground">
+                                    {highlightMatch(route.route_id)} • {route.stops?.length || 0} stops
+                                  </div>
+                                </div>
+                                <Badge variant={route.status === "active" ? "default" : "secondary"} className="text-xs shrink-0">
+                                  {route.status}
+                                </Badge>
+                              </div>
+                            );
+                          });
+                        })()}
+                      </div>
+                    )}
+                  </div>
                   <Button
                     variant="outline"
                     size="sm"
@@ -968,6 +1008,7 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                       try {
                         const data = await getAllRoutes();
                         setDbRoutes(data.routes || []);
+                        setCurrentPage(1); // Reset to first page
                         toast.success(`Loaded ${data.routes?.length || 0} routes`);
                       } catch (error) {
                         toast.error("Failed to fetch routes");
@@ -983,6 +1024,19 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                       <RefreshCw className="h-4 w-4 mr-2" />
                     )}
                     Refresh
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSortConfig(current => ({
+                        key: 'route_id',
+                        direction: current.key === 'route_id' && current.direction === 'asc' ? 'desc' : 'asc'
+                      }));
+                    }}
+                  >
+                    <ArrowUpDown className="h-4 w-4 mr-2" />
+                    Sort ID {sortConfig.key === 'route_id' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
                   </Button>
                   <Button
                     variant="outline"
@@ -1033,82 +1087,257 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                   <h3 className="font-semibold text-lg mb-2">No Routes Loaded</h3>
                   <p className="text-sm">Click "Refresh" to load routes from the database</p>
                 </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b">
-                        <th className="text-left py-3 px-2 font-medium">Route ID</th>
-                        <th className="text-left py-3 px-2 font-medium">Name</th>
-                        <th className="text-left py-3 px-2 font-medium">Fare/km</th>
-                        <th className="text-left py-3 px-2 font-medium">Status</th>
-                        <th className="text-left py-3 px-2 font-medium">Stops</th>
-                        <th className="text-left py-3 px-2 font-medium">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {dbRoutes.map((route) => (
-                        <Fragment key={route.route_id}>
-                          <tr className="border-b hover:bg-muted/50">
-                            <td className="py-3 px-2 font-mono text-xs">{route.route_id}</td>
-                            <td className="py-3 px-2">{route.name}</td>
-                            <td className="py-3 px-2">₹{route.fare_per_km}</td>
-                            <td className="py-3 px-2">
-                              <Badge variant={route.status === "active" ? "default" : "secondary"}>
-                                {route.status}
-                              </Badge>
-                            </td>
-                            <td className="py-3 px-2">{route.stops?.length || 0} stops</td>
-                            <td className="py-3 px-2">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  const newExpanded = new Set(expandedRoutes);
-                                  if (newExpanded.has(route.route_id)) {
-                                    newExpanded.delete(route.route_id);
-                                  } else {
-                                    newExpanded.add(route.route_id);
-                                  }
-                                  setExpandedRoutes(newExpanded);
-                                }}
-                              >
-                                {expandedRoutes.has(route.route_id) ? "Hide Stops" : "View Stops"}
-                              </Button>
-                            </td>
+              ) : (() => {
+                // Filter routes based on search query
+                const filteredDbRoutes = dbRoutes.filter((route) => {
+                  if (!routeSearchQuery.trim()) return true;
+                  const query = routeSearchQuery.toLowerCase();
+                  return (
+                    route.route_id?.toLowerCase().includes(query) ||
+                    route.name?.toLowerCase().includes(query) ||
+                    route.status?.toLowerCase().includes(query)
+                  );
+                })
+                  .sort((a, b) => {
+                    if (sortConfig.key === 'route_id') {
+                      // Extract numeric part for natural sort if possible
+                      const numA = parseInt(a.route_id.replace(/\D/g, '')) || 0;
+                      const numB = parseInt(b.route_id.replace(/\D/g, '')) || 0;
+
+                      if (numA !== numB) {
+                        return sortConfig.direction === 'asc' ? numA - numB : numB - numA;
+                      }
+                      // Fallback to string comparison
+                      return sortConfig.direction === 'asc'
+                        ? a.route_id.localeCompare(b.route_id)
+                        : b.route_id.localeCompare(a.route_id);
+                    }
+                    return 0;
+                  });
+
+                // Pagination calculations
+                const totalPages = Math.ceil(filteredDbRoutes.length / ITEMS_PER_PAGE);
+                const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+                const endIndex = startIndex + ITEMS_PER_PAGE;
+                const paginatedRoutes = filteredDbRoutes.slice(startIndex, endIndex);
+
+                return (
+                  <div className="space-y-4">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b">
+                            <th className="text-left py-3 px-2 font-medium">Route ID</th>
+                            <th className="text-left py-3 px-2 font-medium">Name</th>
+                            <th className="text-left py-3 px-2 font-medium">Fare/km</th>
+                            <th className="text-left py-3 px-2 font-medium">Status</th>
+                            <th className="text-left py-3 px-2 font-medium">Stops</th>
+                            <th className="text-left py-3 px-2 font-medium">Actions</th>
                           </tr>
-                          {expandedRoutes.has(route.route_id) && route.stops?.length > 0 && (
-                            <tr key={`${route.route_id}-stops`}>
-                              <td colSpan={6} className="bg-muted/30 p-4">
-                                <div className="text-xs font-medium mb-2">Stops:</div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                                  {route.stops.map((stop, idx) => (
-                                    <div
-                                      key={idx}
-                                      className="flex items-center gap-2 bg-background rounded px-2 py-1"
-                                    >
-                                      <span className="text-xs font-mono bg-primary/10 px-1.5 py-0.5 rounded">
-                                        {stop.sequence}
-                                      </span>
-                                      <span className="text-sm">{stop.name}</span>
-                                      <span className="text-xs text-muted-foreground ml-auto">
-                                        {stop.lat.toFixed(4)}, {stop.lng.toFixed(4)}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
+                        </thead>
+                        <tbody>
+                          {paginatedRoutes.length === 0 ? (
+                            <tr>
+                              <td colSpan={6} className="py-8 text-center text-muted-foreground">
+                                No routes found matching "{routeSearchQuery}"
                               </td>
                             </tr>
+                          ) : (
+                            paginatedRoutes.map((route) => (
+                              <Fragment key={route.route_id}>
+                                <tr className="border-b hover:bg-muted/50">
+                                  <td className="py-3 px-2 font-mono text-xs">{route.route_id}</td>
+                                  <td className="py-3 px-2">{route.name}</td>
+                                  <td className="py-3 px-2">₹{route.fare_per_km}</td>
+                                  <td className="py-3 px-2">
+                                    <Badge variant={route.status === "active" ? "default" : "secondary"}>
+                                      {route.status}
+                                    </Badge>
+                                  </td>
+                                  <td className="py-3 px-2">{route.stops?.length || 0} stops</td>
+                                  <td className="py-3 px-2">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => {
+                                        const newExpanded = new Set(expandedRoutes);
+                                        if (newExpanded.has(route.route_id)) {
+                                          newExpanded.delete(route.route_id);
+                                        } else {
+                                          newExpanded.add(route.route_id);
+                                        }
+                                        setExpandedRoutes(newExpanded);
+                                      }}
+                                    >
+                                      {expandedRoutes.has(route.route_id) ? "Hide Stops" : "View Stops"}
+                                    </Button>
+                                  </td>
+                                </tr>
+                                {expandedRoutes.has(route.route_id) && route.stops?.length > 0 && (
+                                  <tr key={`${route.route_id}-stops`}>
+                                    <td colSpan={6} className="bg-muted/30 p-4">
+                                      <div className="text-xs font-medium mb-4">Route Stops:</div>
+                                      {/* Horizontal Line Map Visualization */}
+                                      <div className="relative py-8 px-8">
+                                        {/* Main Route Line */}
+                                        <div className="absolute top-1/2 left-4 right-4 h-1 bg-gradient-to-r from-primary/60 via-primary to-primary/60 -translate-y-1/2 rounded-full"></div>
+
+                                        {/* Stops Container */}
+                                        <div className="relative flex justify-between items-center">
+                                          {route.stops.map((stop, idx) => {
+                                            const isFirst = idx === 0;
+                                            const isLast = idx === route.stops.length - 1;
+
+                                            return (
+                                              <div
+                                                key={idx}
+                                                className="relative flex flex-col items-center group"
+                                                style={{
+                                                  flex: isFirst || isLast ? '0 0 auto' : '1 1 0',
+                                                  minWidth: '60px'
+                                                }}
+                                              >
+                                                {/* Stop Node */}
+                                                <div
+                                                  className={`relative z-10 flex items-center justify-center transition-all duration-200 group-hover:scale-110 ${isFirst || isLast
+                                                    ? 'w-5 h-5 bg-primary rounded-full shadow-lg border-2 border-white'
+                                                    : 'w-3.5 h-3.5 bg-white border-2 border-primary rounded-full shadow-md'
+                                                    }`}
+                                                >
+                                                  {(isFirst || isLast) && (
+                                                    <div className="w-2 h-2 bg-white rounded-full"></div>
+                                                  )}
+                                                </div>
+
+                                                {/* Stop Info - Alternating above/below */}
+                                                <div
+                                                  className={`absolute whitespace-nowrap text-center ${idx % 2 === 0
+                                                    ? 'bottom-full mb-3'
+                                                    : 'top-full mt-3'
+                                                    }`}
+                                                >
+                                                  <div className="flex flex-col items-center gap-0.5">
+                                                    <span className="text-xs font-mono bg-primary/10 text-primary px-1.5 py-0.5 rounded-full">
+                                                      {stop.sequence}
+                                                    </span>
+                                                    <span className="text-xs font-medium text-foreground max-w-[80px] truncate">
+                                                      {stop.name}
+                                                    </span>
+                                                  </div>
+
+                                                  {/* Tooltip on hover with full info */}
+                                                  <div className="hidden group-hover:block absolute left-1/2 -translate-x-1/2 mt-1 z-20">
+                                                    <div className="bg-popover text-popover-foreground text-xs p-2 rounded-lg shadow-lg border whitespace-nowrap">
+                                                      <div className="font-semibold">{stop.name}</div>
+                                                      <div className="text-muted-foreground mt-1">
+                                                        📍 {stop.lat.toFixed(4)}, {stop.lng.toFixed(4)}
+                                                      </div>
+                                                    </div>
+                                                  </div>
+                                                </div>
+
+                                                {/* Labels for Start/End */}
+                                                {isFirst && (
+                                                  <span className="absolute -bottom-8 text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
+                                                    Start
+                                                  </span>
+                                                )}
+                                                {isLast && (
+                                                  <span className="absolute -bottom-8 text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
+                                                    End
+                                                  </span>
+                                                )}
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+
+                                      {/* Summary row */}
+                                      <div className="mt-6 pt-3 border-t border-border/50 flex items-center justify-between text-xs text-muted-foreground">
+                                        <span>{route.stops.length} stops total</span>
+                                        <span>
+                                          {route.stops[0]?.name} → {route.stops[route.stops.length - 1]?.name}
+                                        </span>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                )}
+                              </Fragment>
+                            ))
                           )}
-                        </Fragment>
-                      ))}
-                    </tbody>
-                  </table>
-                  <div className="mt-4 text-sm text-muted-foreground">
-                    Total: {dbRoutes.length} routes
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Pagination Controls */}
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t">
+                      <div className="text-sm text-muted-foreground">
+                        Showing {startIndex + 1} to {Math.min(endIndex, filteredDbRoutes.length)} of {filteredDbRoutes.length} routes
+                        {routeSearchQuery && ` (filtered from ${dbRoutes.length} total)`}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                          disabled={currentPage === 1}
+                        >
+                          <ChevronLeft className="h-4 w-4 mr-1" />
+                          Previous
+                        </Button>
+                        <div className="flex items-center gap-1">
+                          {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                            let pageNum;
+                            if (totalPages <= 5) {
+                              pageNum = i + 1;
+                            } else if (currentPage <= 3) {
+                              pageNum = i + 1;
+                            } else if (currentPage >= totalPages - 2) {
+                              pageNum = totalPages - 4 + i;
+                            } else {
+                              pageNum = currentPage - 2 + i;
+                            }
+                            return (
+                              <Button
+                                key={pageNum}
+                                variant={currentPage === pageNum ? "default" : "outline"}
+                                size="sm"
+                                className="w-8 h-8 p-0"
+                                onClick={() => setCurrentPage(pageNum)}
+                              >
+                                {pageNum}
+                              </Button>
+                            );
+                          })}
+                          {totalPages > 5 && currentPage < totalPages - 2 && (
+                            <>
+                              <span className="text-muted-foreground px-1">...</span>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="w-8 h-8 p-0"
+                                onClick={() => setCurrentPage(totalPages)}
+                              >
+                                {totalPages}
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                          disabled={currentPage === totalPages || totalPages === 0}
+                        >
+                          Next
+                          <ChevronRight className="h-4 w-4 ml-1" />
+                        </Button>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
             </CardContent>
           </Card>
         </TabsContent>
