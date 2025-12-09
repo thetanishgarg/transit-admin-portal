@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Fragment } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -47,13 +48,15 @@ import {
   Table,
   RefreshCw,
 } from "lucide-react";
-import { StopsBuilder } from "@/components/StopsBuilder";
-import { getAllRoutes, createRoute as createRouteApi } from "@/lib/api";
+import { getAllRoutes, createRoute as createRouteApi, bulkUploadRoutes, deleteRoute, updateRoute, getRouteSchedule, getDemandAnalysis } from "@/lib/api";
 import { toast } from "sonner";
+import { StopsBuilder } from "@/components/StopsBuilder";
 
 export default function RouteManagementPage() {
+  const router = useRouter();
   const [selectedRoute, setSelectedRoute] = useState(null);
   const [openAdd, setOpenAdd] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
   const [openBulkUpload, setOpenBulkUpload] = useState(false);
   const [statusFilter, setStatusFilter] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -67,6 +70,12 @@ export default function RouteManagementPage() {
   const [dbRoutes, setDbRoutes] = useState([]);
   const [isLoadingRoutes, setIsLoadingRoutes] = useState(false);
   const [expandedRoutes, setExpandedRoutes] = useState(new Set());
+  
+  // Schedule & Optimization state
+  const [scheduleData, setScheduleData] = useState([]);
+  const [isLoadingSchedule, setIsLoadingSchedule] = useState(false);
+  const [optimizationData, setOptimizationData] = useState(null);
+  const [isLoadingOptimization, setIsLoadingOptimization] = useState(false);
 
   const [newRoute, setNewRoute] = useState({
     name: "",
@@ -93,15 +102,53 @@ export default function RouteManagementPage() {
     }
   }, []);
 
+  const fetchSchedule = useCallback(async (routeId) => {
+    if (!routeId) return;
+    setIsLoadingSchedule(true);
+    try {
+      const data = await getRouteSchedule(routeId);
+      setScheduleData(data || []);
+    } catch (err) {
+      console.error("Failed to fetch schedule:", err);
+      // toast.error("Failed to load schedule");
+    } finally {
+      setIsLoadingSchedule(false);
+    }
+  }, []);
+
+  const fetchOptimization = useCallback(async (routeId) => {
+    if (!routeId) return;
+    setIsLoadingOptimization(true);
+    try {
+      const data = await getDemandAnalysis(routeId);
+      setOptimizationData(data);
+    } catch (err) {
+      console.error("Failed to fetch optimization:", err);
+    } finally {
+      setIsLoadingOptimization(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchRoutes();
   }, [fetchRoutes]);
+
+  useEffect(() => {
+    if (selectedRoute) {
+      fetchSchedule(selectedRoute);
+      fetchOptimization(selectedRoute);
+    } else {
+      setScheduleData([]);
+      setOptimizationData(null);
+    }
+  }, [selectedRoute, fetchSchedule, fetchOptimization]);
 
   const routesList = routes.map((route) => ({
     id: route.route_id,
     name: route.name,
     startPoint: route.stops?.[0]?.name || route.start_point || "-",
     endPoint: route.stops?.[route.stops?.length - 1]?.name || route.end_point || "-",
+    stopsList: route.stops || [],
     stops: route.stops?.map((s) => s.name).join(", ") || "-",
     distance: route.distance_km || "-",
     avgDuration: route.avg_duration || "-",
@@ -134,10 +181,35 @@ export default function RouteManagementPage() {
     }
   };
 
-  const handleAddRoute = async () => {
+  const handleEditRoute = (route) => {
+    setNewRoute({
+      name: route.name,
+      startPoint: route.startPoint,
+      endPoint: route.endPoint,
+      distance: route.distance,
+      avgDuration: route.avgDuration,
+      dailyPassengers: route.dailyPassengers,
+      peakOccupancy: route.peakOccupancy,
+      status: route.status === "active" ? "optimal" : route.status, // Map generic status if needed
+    });
+    
+    // Map existing stops to builder format
+    const existingStops = route.stopsList.map(stop => ({
+      name: stop.name,
+      lat: stop.lat,
+      lng: stop.lng,
+      id: Math.random().toString(36).substr(2, 9) // temporary ID for frontend key
+    }));
+    setRouteStops(existingStops);
+    
+    setIsEditMode(true);
+    setOpenAdd(true);
+  };
+
+  const handleSaveRoute = async () => {
     setIsSubmitting(true);
     try {
-      await createRouteApi({
+      const routeData = {
         name: newRoute.name || `${newRoute.startPoint} - ${newRoute.endPoint}`,
         farePerKm: 2.5,
         stops: routeStops.map((stop, idx) => ({
@@ -146,10 +218,21 @@ export default function RouteManagementPage() {
           lng: stop.lng || 0,
           sequence: idx + 1,
         })),
-      });
+        distance_km: parseFloat(newRoute.distance) || 0,
+        avg_duration: newRoute.avgDuration,
+        status: "active" // simplify status for now
+      };
+
+      if (isEditMode) {
+        await updateRoute(selectedRoute, routeData);
+        toast.success("Route updated successfully");
+      } else {
+        await createRouteApi(routeData);
+        toast.success("Route created successfully");
+      }
       
-      toast.success("Route created successfully");
       setOpenAdd(false);
+      setIsEditMode(false);
       setNewRoute({
         name: "",
         startPoint: "",
@@ -163,7 +246,7 @@ export default function RouteManagementPage() {
       setRouteStops([]);
       fetchRoutes();
     } catch (error) {
-      toast.error("Failed to create route", {
+      toast.error(isEditMode ? "Failed to update route" : "Failed to create route", {
         description: error.message,
       });
     } finally {
@@ -184,22 +267,7 @@ export default function RouteManagementPage() {
       const formData = new FormData();
       formData.append("file", uploadFile);
 
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"}/admin/v1/routes/bulk-upload`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer admin_demo_token_12345",
-          },
-          body: formData,
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Upload failed");
-      }
+      const data = await bulkUploadRoutes(formData);
 
       setUploadResult(data);
       toast.success(
@@ -402,7 +470,20 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
           {/* ADD ROUTE DIALOG */}
           <Dialog open={openAdd} onOpenChange={setOpenAdd}>
             <DialogTrigger asChild>
-              <Button>
+              <Button onClick={() => {
+                setIsEditMode(false);
+                setNewRoute({
+                  name: "",
+                  startPoint: "",
+                  endPoint: "",
+                  distance: "",
+                  avgDuration: "",
+                  dailyPassengers: "",
+                  peakOccupancy: "",
+                  status: "optimal",
+                });
+                setRouteStops([]);
+              }}>
                 <Plus className="h-4 w-4 mr-2" />
                 Add Route
               </Button>
@@ -410,7 +491,7 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
 
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>Add New Bus Route</DialogTitle>
+                <DialogTitle>{isEditMode ? "Edit Bus Route" : "Add New Bus Route"}</DialogTitle>
               </DialogHeader>
 
               <div className="grid grid-cols-2 gap-4 mt-4">
@@ -530,7 +611,9 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                 <Button variant="outline" onClick={() => setOpenAdd(false)}>
                   Cancel
                 </Button>
-                <Button onClick={handleAddRoute}>Save Route</Button>
+                <Button onClick={handleSaveRoute}>
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : (isEditMode ? "Update Route" : "Save Route")}
+                </Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -635,20 +718,40 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                           </div>
                         </div>
                       </div>
-
-                      {selectedRoute === route.id && (
-                        <div className="mt-4 flex gap-2">
-                          <Button variant="outline" size="sm">
+                    </CardContent>
+                    {selectedRoute === route.id && (
+                      <CardContent className="pt-0">
+                        <div className="flex gap-2">
+                          <Button variant="outline" size="sm" onClick={() => handleEditRoute(route)}>
                             <Edit className="w-4 h-4 mr-1" />
                             Edit Route
                           </Button>
-                          <Button variant="outline" size="sm">
+                          <Button variant="outline" size="sm" onClick={() => router.push(`/analytics?route_id=${route.id}`)}>
                             <TrendingUp className="w-4 h-4 mr-1" />
                             View Analytics
                           </Button>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              if (confirm('Are you sure you want to delete this route?')) {
+                                try {
+                                  await deleteRoute(route.id);
+                                  toast.success('Route deleted');
+                                  fetchRoutes();
+                                  setSelectedRoute(null);
+                                } catch (err) {
+                                  toast.error('Failed to delete route');
+                                }
+                              }
+                            }}
+                          >
+                            Delete
+                          </Button>
                         </div>
-                      )}
-                    </CardContent>
+                      </CardContent>
+                    )}
                   </Card>
                 ))
               )}
@@ -702,18 +805,53 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
         <TabsContent value="schedules">
           <Card>
             <CardHeader>
-              <CardTitle>Hourly Schedule Overview</CardTitle>
+              <CardTitle>Trip Schedule</CardTitle>
             </CardHeader>
-            <CardContent className="py-12">
-              <div className="text-center text-muted-foreground">
-                <Clock className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <h3 className="font-semibold text-lg mb-2">
-                  No Schedule Data Available
-                </h3>
-                <p className="text-sm">
-                  Schedule information will be displayed here once available
-                </p>
-              </div>
+            <CardContent>
+              {!selectedRoute ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <Clock className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>Select a route to view its schedule</p>
+                </div>
+              ) : isLoadingSchedule ? (
+                <div className="flex justify-center py-12">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+              ) : scheduleData.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <Clock className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>No trips scheduled for this route</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left py-3 px-2 font-medium">Trip ID</th>
+                        <th className="text-left py-3 px-2 font-medium">Start Time</th>
+                        <th className="text-left py-3 px-2 font-medium">Status</th>
+                        <th className="text-left py-3 px-2 font-medium">Bus</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {scheduleData.map((trip) => (
+                        <tr key={trip.trip_id} className="border-b hover:bg-muted/50">
+                          <td className="py-3 px-2 font-mono text-xs">{trip.trip_id}</td>
+                          <td className="py-3 px-2">
+                            {new Date(trip.start_time).toLocaleString()}
+                          </td>
+                          <td className="py-3 px-2">
+                            <Badge variant={trip.status === "active" ? "default" : "secondary"}>
+                              {trip.status}
+                            </Badge>
+                          </td>
+                          <td className="py-3 px-2">{trip.bus_id}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -724,17 +862,93 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
             <CardHeader>
               <CardTitle>Route Optimization Recommendations</CardTitle>
             </CardHeader>
-            <CardContent className="py-12">
-              <div className="text-center text-muted-foreground">
-                <TrendingUp className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <h3 className="font-semibold text-lg mb-2">
-                  No Optimization Data Available
-                </h3>
-                <p className="text-sm">
-                  AI-powered optimization recommendations will appear here once
-                  enough data is collected
-                </p>
-              </div>
+            <CardContent>
+              {!selectedRoute ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <TrendingUp className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>Select a route to view optimization insights</p>
+                </div>
+              ) : isLoadingOptimization ? (
+                <div className="flex justify-center py-12">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+              ) : !optimizationData ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <TrendingUp className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>No enough data to generate recommendations yet</p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Summary */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="p-4 rounded-lg border bg-blue-50/50">
+                      <div className="text-sm font-medium text-blue-900">Current Efficiency</div>
+                      <div className="text-2xl font-bold text-blue-700 mt-1">
+                        {Math.round(optimizationData.data.reduce((acc, curr) => acc + (curr.passengers / (curr.capacity * curr.requiredBuses)), 0) / optimizationData.data.length * 100)}%
+                      </div>
+                    </div>
+                    <div className="p-4 rounded-lg border bg-green-50/50">
+                      <div className="text-sm font-medium text-green-900">Peak Hours</div>
+                      <div className="text-lg font-semibold text-green-700 mt-1">
+                        {optimizationData.data
+                          .filter(d => d.requiredBuses > 1)
+                          .map(d => d.time.split(':')[0])
+                          .slice(0, 3)
+                          .join(", ") || "None"}
+                      </div>
+                    </div>
+                    <div className="p-4 rounded-lg border bg-amber-50/50">
+                      <div className="text-sm font-medium text-amber-900">Potential Savings</div>
+                      <div className="text-2xl font-bold text-amber-700 mt-1">
+                        ₹{optimizationData.data.filter(d => d.passengers < 10).length * 500}/day
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Recommendations List */}
+                  <div>
+                    <h3 className="font-medium mb-3">AI Recommendations</h3>
+                    <div className="space-y-3">
+                      {optimizationData.data.some(d => d.requiredBuses > 1) && (
+                        <div className="flex items-start gap-3 p-3 rounded-md bg-red-50 border border-red-100">
+                          <AlertCircle className="h-5 w-5 text-red-600 mt-0.5" />
+                          <div>
+                            <div className="font-medium text-red-900">Increase Frequency during Peak Hours</div>
+                            <p className="text-sm text-red-700">
+                              High demand detected at {optimizationData.data.filter(d => d.requiredBuses > 1).map(d => d.time).join(", ")}. 
+                              deployed {Math.max(...optimizationData.data.map(d => d.requiredBuses)) - 1} extra buses to match demand.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                      
+                      {optimizationData.data.some(d => d.passengers < 15) && (
+                        <div className="flex items-start gap-3 p-3 rounded-md bg-amber-50 border border-amber-100">
+                          <CheckCircle className="h-5 w-5 text-amber-600 mt-0.5" />
+                          <div>
+                            <div className="font-medium text-amber-900">Reduce Frequency during Off-Peak</div>
+                            <p className="text-sm text-amber-700">
+                              Low occupancy detected at {optimizationData.data.filter(d => d.passengers < 15).map(d => d.time).slice(0, 5).join(", ")}. 
+                              Consider merging trips to save operational costs.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex items-start gap-3 p-3 rounded-md bg-blue-50 border border-blue-100">
+                        <TrendingUp className="h-5 w-5 text-blue-600 mt-0.5" />
+                        <div>
+                          <div className="font-medium text-blue-900">Dynamic Pricing Opportunity</div>
+                          <p className="text-sm text-blue-700">
+                            Demand pattern suggests potential for dynamic pricing. 
+                            Increasing fare by 10% during 08:00-10:00 could revenue without affecting ridership.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -752,17 +966,9 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                     onClick={async () => {
                       setIsLoadingRoutes(true);
                       try {
-                        const res = await fetch(
-                          `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"}/admin/v1/routes`,
-                          {
-                            headers: {
-                              Authorization: "Bearer admin_demo_token_12345",
-                            },
-                          }
-                        );
-                        const data = await res.json();
+                        const data = await getAllRoutes();
                         setDbRoutes(data.routes || []);
-                        toast.success(`Loaded ${data.count || 0} routes`);
+                        toast.success(`Loaded ${data.routes?.length || 0} routes`);
                       } catch (error) {
                         toast.error("Failed to fetch routes");
                       } finally {
@@ -842,8 +1048,8 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                     </thead>
                     <tbody>
                       {dbRoutes.map((route) => (
-                        <>
-                          <tr key={route.route_id} className="border-b hover:bg-muted/50">
+                        <Fragment key={route.route_id}>
+                          <tr className="border-b hover:bg-muted/50">
                             <td className="py-3 px-2 font-mono text-xs">{route.route_id}</td>
                             <td className="py-3 px-2">{route.name}</td>
                             <td className="py-3 px-2">₹{route.fare_per_km}</td>
@@ -894,7 +1100,7 @@ RT002,"Ludhiana → Chandigarh Local",2.0,active,""`;
                               </td>
                             </tr>
                           )}
-                        </>
+                        </Fragment>
                       ))}
                     </tbody>
                   </table>

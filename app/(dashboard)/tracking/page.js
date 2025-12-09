@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,9 @@ import {
 import { getLiveBuses, getBusTracking } from "@/lib/api";
 
 export default function LiveTrackingPage() {
+  const searchParams = useSearchParams();
+  const routeIdParam = searchParams.get("route_id");
+
   const [selectedBus, setSelectedBus] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [liveBuses, setLiveBuses] = useState([]);
@@ -82,16 +86,25 @@ export default function LiveTrackingPage() {
     return "destructive";
   };
 
-  const filteredRoutes = Object.entries(busesByRoute).filter(
-    ([routeName, buses]) => {
-      const matchesSearch =
-        routeName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        buses.some((bus) =>
-          bus.bus_id.toLowerCase().includes(searchQuery.toLowerCase())
-        );
-      return matchesSearch;
-    }
-  );
+  const filteredRoutes = useMemo(() => {
+    return Object.entries(busesByRoute).filter(
+      ([routeName, buses]) => {
+        // Deep link filtering by route_id from URL params
+        if (routeIdParam) {
+          // Find if any bus belongs to this route
+          const belongsToRoute = buses.some(b => b.route_id === routeIdParam);
+          if (!belongsToRoute) return false;
+        }
+
+        const matchesSearch =
+          routeName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          buses.some((bus) =>
+            bus.bus_id.toLowerCase().includes(searchQuery.toLowerCase())
+          );
+        return matchesSearch;
+      }
+    );
+  }, [busesByRoute, searchQuery, routeIdParam]);
 
   return (
     <div className="space-y-6">

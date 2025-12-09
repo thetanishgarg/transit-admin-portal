@@ -76,9 +76,9 @@ export default function DashboardPage() {
           <div className="flex-1 min-h-0">
             <NetworkGraphView />
           </div>
-          <div className="flex-none">
+          {/* <div className="flex-none">
             <DataQualityPanel />
-          </div>
+          </div> */}
         </div>
 
         {/* Right Column: Live Feed & Top Routes */}

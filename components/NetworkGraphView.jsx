@@ -24,12 +24,14 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { getAllRoutes, getLiveBuses } from "@/lib/api";
+import OlaMap from "@/components/OlaMap";
 
 const NetworkGraphView = () => {
   const [zoom, setZoom] = useState(1);
   const [viewMode, setViewMode] = useState("macro");
   const [selectedMacroEdge, setSelectedMacroEdge] = useState(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const [activeTab, setActiveTab] = useState("map");
   const [routes, setRoutes] = useState([]);
   const [buses, setBuses] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -209,15 +211,6 @@ const NetworkGraphView = () => {
         <div className="flex gap-2 items-center">
           <div className="flex bg-muted rounded-lg p-1 mr-2">
             <Button
-              variant={activeTab === "network" ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 text-xs"
-              onClick={() => setActiveTab("network")}
-            >
-              <Network className="h-3 w-3 mr-1" />
-              Network
-            </Button>
-            <Button
               variant={activeTab === "map" ? "secondary" : "ghost"}
               size="sm"
               className="h-7 text-xs"
@@ -226,6 +219,16 @@ const NetworkGraphView = () => {
               <MapIcon className="h-3 w-3 mr-1" />
               Map
             </Button>
+            <Button
+              variant={activeTab === "network" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => setActiveTab("network")}
+            >
+              <Network className="h-3 w-3 mr-1" />
+              Network
+            </Button>
+            
           </div>
 
           {activeTab === "network" && (
@@ -396,41 +399,34 @@ const NetworkGraphView = () => {
                 const color = isCrowded
                   ? "#ef4444"
                   : isModerate
-                  ? "#f59e0b"
-                  : "#22c55e";
+                    ? "#f59e0b"
+                    : "#22c55e";
 
-              const isCrowded = bus.passenger_load_pct > 90;
-              const isModerate = bus.passenger_load_pct > 70;
-              const color = isCrowded
-                ? "#ef4444"
-                : isModerate
-                  ? "#f59e0b"
-                  : "#22c55e";
-
-              return (
-                <TooltipProvider key={bus.bus_id}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <g
-                        className="cursor-pointer"
-                        style={{ transform: `translate(${x}px, ${y}px)` }}
-                      >
-                        <circle r={6} fill={color} stroke="white" strokeWidth="2" />
-                      </g>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <div className="font-bold">{bus.bus_id}</div>
-                      <div className="text-xs">{bus.route_name}</div>
-                      <div className="text-xs">
-                        Load: {Math.round(bus.passenger_load_pct)}%
-                      </div>
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              );
-            })}
-          </svg>
-        </div>
+                return (
+                  <TooltipProvider key={bus.bus_id}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <g
+                          className="cursor-pointer"
+                          style={{ transform: `translate(${x}px, ${y}px)` }}
+                        >
+                          <circle r={6} fill={color} stroke="white" strokeWidth="2" />
+                        </g>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <div className="font-bold">{bus.bus_id}</div>
+                        <div className="text-xs">{bus.route_name}</div>
+                        <div className="text-xs">
+                          Load: {Math.round(bus.passenger_load_pct)}%
+                        </div>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                );
+              })}
+            </svg>
+          </div>
+        )}
 
         {/* Legend */}
         {activeTab === "network" && (

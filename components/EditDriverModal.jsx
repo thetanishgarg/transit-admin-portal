@@ -18,8 +18,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { updateDriver } from "@/lib/api";
+import { updateDriver, deleteDriver } from "@/lib/api";
 
 export default function EditDriverModal({ isOpen, onClose, driver, onSuccess }) {
   const [formData, setFormData] = useState({
@@ -125,13 +126,35 @@ export default function EditDriverModal({ isOpen, onClose, driver, onSuccess }) 
               </SelectContent>
             </Select>
           </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
-              Cancel
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={async () => {
+                if (confirm("Are you sure you want to delete this driver?")) {
+                  try {
+                    await deleteDriver(driver.driver_id);
+                    toast.success("Driver deleted successfully");
+                    onClose();
+                    onSuccess?.();
+                  } catch (error) {
+                    toast.error("Failed to delete driver");
+                  }
+                }
+              }}
+              disabled={isLoading}
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Delete Driver
             </Button>
-            <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Saving..." : "Save Changes"}
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isLoading}>
+                {isLoading ? "Saving..." : "Save Changes"}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

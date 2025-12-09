@@ -18,8 +18,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { updateConductor } from "@/lib/api";
+import { updateConductor, deleteConductor } from "@/lib/api";
 
 export default function EditConductorModal({ isOpen, onClose, conductor, onSuccess }) {
   const [formData, setFormData] = useState({
@@ -125,13 +126,35 @@ export default function EditConductorModal({ isOpen, onClose, conductor, onSucce
               </SelectContent>
             </Select>
           </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
-              Cancel
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={async () => {
+                if (confirm("Are you sure you want to delete this conductor?")) {
+                  try {
+                    await deleteConductor(conductor.conductor_id);
+                    toast.success("Conductor deleted successfully");
+                    onClose();
+                    onSuccess?.();
+                  } catch (error) {
+                    toast.error("Failed to delete conductor");
+                  }
+                }
+              }}
+              disabled={isLoading}
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Delete Conductor
             </Button>
-            <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Saving..." : "Save Changes"}
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isLoading}>
+                {isLoading ? "Saving..." : "Save Changes"}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

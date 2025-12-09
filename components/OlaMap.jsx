@@ -1,5 +1,6 @@
 "use client";
 
+import { getAllRoutes } from "@/lib/api";
 import { useEffect, useRef } from "react";
 
 const OlaMap = () => {
@@ -12,7 +13,7 @@ const OlaMap = () => {
       try {
         const sdk = await import("olamaps-web-sdk");
         const { OlaMaps } = sdk;
-        
+
         // Access Popup and Marker from SDK or OlaMaps static properties
         const Popup = sdk.Popup || OlaMaps.Popup;
         const Marker = sdk.Marker || OlaMaps.Marker;
@@ -30,13 +31,8 @@ const OlaMap = () => {
 
         // Fetch routes and add markers
         try {
-          const response = await fetch("http://localhost:3000/admin/v1/routes", {
-            headers: {
-              Authorization: "Bearer admin_demo_token_12345",
-            },
-          });
-          const data = await response.json();
-                console.log(data,"data")
+          const data = await getAllRoutes();
+          console.log(data, "data")
           if (data.routes) {
             data.routes.forEach((route, index) => {
               if (route.stops && route.stops.length > 0) {
@@ -45,9 +41,9 @@ const OlaMap = () => {
                 const routeColor = `hsl(${index * 137.5 % 360}, 70%, 50%)`; // Generate distinct colors
 
                 const addRouteLayer = () => {
-                   // Ensure map is loaded before adding sources/layers
+                  // Ensure map is loaded before adding sources/layers
                   if (myMap.getSource(`route-${route.route_id}`)) {
-                      return; // Already added
+                    return; // Already added
                   }
 
                   myMap.addSource(`route-${route.route_id}`, {
@@ -75,6 +71,22 @@ const OlaMap = () => {
                       "line-width": 4,
                       "line-opacity": 0.8
                     },
+                  });
+
+                  // Add click listener for navigation
+                  myMap.on('click', `route-layer-${route.route_id}`, () => {
+                    // Using window.location for simpler navigation from within map callback
+                    // or could pass router from component
+                    window.location.href = `/tracking?route_id=${route.route_id}`;
+                  });
+
+                  // Change cursor on hover
+                  myMap.on('mouseenter', `route-layer-${route.route_id}`, () => {
+                    myMap.getCanvas().style.cursor = 'pointer';
+                  });
+
+                  myMap.on('mouseleave', `route-layer-${route.route_id}`, () => {
+                    myMap.getCanvas().style.cursor = '';
                   });
                 };
 
