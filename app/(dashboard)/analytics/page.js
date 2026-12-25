@@ -110,113 +110,6 @@ export default function AnalyticsPage() {
           </div>
         </div>
       ) : (
-      <Tabs defaultValue="route-performance" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="route-performance">Route Performance</TabsTrigger>
-          <TabsTrigger value="ticket-analytics">Ticket Analytics</TabsTrigger>
-        </TabsList>
-
-        {/* ROUTE PERFORMANCE TAB */}
-        <TabsContent value="route-performance">
-          <div className="space-y-6">
-            {/* Filters */}
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
-                  <div className="flex items-center gap-2">
-                    <Filter className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm font-medium">Filter by Route:</span>
-                  </div>
-                  <Select value={selectedRoute} onValueChange={setSelectedRoute}>
-                    <SelectTrigger className="w-[300px]">
-                      <SelectValue placeholder="Select route" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Routes</SelectItem>
-                      {routes.map((route) => (
-                        <SelectItem key={route.route_id} value={route.name}>
-                          {route.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Performance Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredPerformance.map((route, idx) => (
-                <Card key={idx}>
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Bus className="h-4 w-4 text-primary" />
-                      {route.name}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm text-muted-foreground">
-                        Daily Passengers
-                      </span>
-                      <span className="font-semibold flex items-center gap-1">
-                        <Users className="h-4 w-4" />
-                        {route.daily_passengers.toLocaleString()}
-                      </span>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex justify-between items-center">
-                        <span className="text-sm text-muted-foreground">
-                          Efficiency
-                        </span>
-                        <span className="font-semibold">{route.efficiency}%</span>
-                      </div>
-                      <Progress value={route.efficiency} className="h-2" />
-                    </div>
-
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm text-muted-foreground">
-                        Revenue
-                      </span>
-                      <span className="font-semibold text-green-600 flex items-center gap-1">
-                        <DollarSign className="h-4 w-4" />₹
-                        {route.revenue.toLocaleString()}
-                      </span>
-                    </div>
-
-                    <Badge
-                      variant={route.efficiency >= 90 ? "default" : "secondary"}
-                      className={
-                        route.efficiency >= 90
-                          ? "bg-green-500 hover:bg-green-600"
-                          : ""
-                      }
-                    >
-                      {route.efficiency >= 90
-                        ? "Optimal"
-                        : route.efficiency >= 80
-                        ? "Good"
-                        : "Needs Improvement"}
-                    </Badge>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-
-            {filteredPerformance.length === 0 && (
-              <Card>
-                <CardContent className="py-12 text-center text-muted-foreground">
-                  <TrendingUp className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p>No route performance data available</p>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        </TabsContent>
-
-        {/* TICKET ANALYTICS TAB */}
-        <TabsContent value="ticket-analytics">
           <div className="space-y-6">
             {/* Summary Cards */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -383,8 +276,6 @@ export default function AnalyticsPage() {
               </CardContent>
             </Card>
           </div>
-        </TabsContent>
-      </Tabs>
       )}
     </div>
   );

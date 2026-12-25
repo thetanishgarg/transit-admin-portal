@@ -1,97 +1,84 @@
 @import "tailwindcss";
 
-/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
-All colors MUST be HSL.
-*/
+/* ============================================
+   MOCS Design System - Dark Theme Only
+   ============================================ */
 
 :root {
-  --background: 218 25% 97%;
-  --foreground: 220 13% 18%;
+  /* Force Dark Theme - MOCS Operations Aesthetic */
+  --background: 222 47% 11%;
+  /* Slate-900: #0f172a */
+  --foreground: 210 40% 96%;
+  /* Slate-100: #f1f5f9 */
 
-  --card: 0 0% 100%;
-  --card-foreground: 220 13% 18%;
+  --card: 222 47% 11%;
+  --card-foreground: 210 40% 96%;
 
-  --popover: 0 0% 100%;
-  --popover-foreground: 220 13% 18%;
+  --popover: 217 33% 17%;
+  /* Slate-800 */
+  --popover-foreground: 210 40% 96%;
 
-  --primary: 215 82% 51%;
+  --primary: 199 89% 48%;
+  /* Sky-500: #0ea5e9 */
   --primary-foreground: 0 0% 100%;
-  --primary-glow: 215 82% 65%;
 
-  --secondary: 215 15% 92%;
-  --secondary-foreground: 220 13% 18%;
+  --secondary: 217 33% 17%;
+  --secondary-foreground: 210 40% 96%;
 
-  --muted: 215 15% 92%;
-  --muted-foreground: 220 9% 46%;
+  --muted: 217 33% 17%;
+  --muted-foreground: 215 20% 65%;
 
-  --accent: 142 52% 96%;
-  --accent-foreground: 142 44% 15%;
+  --accent: 199 89% 48%;
+  --accent-foreground: 0 0% 100%;
+
+  /* Risk Colors - MOCS Semantic */
+  --risk-low: 142 71% 45%;
+  /* Green-500: #22c55e */
+  --risk-moderate: 48 96% 53%;
+  /* Yellow-500: #eab308 */
+  --risk-high: 0 84% 60%;
+  /* Red-500: #ef4444 */
+  --risk-critical: 0 72% 51%;
+  /* Red-700: #b91c1c */
+
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
 
   --success: 142 71% 45%;
   --success-foreground: 0 0% 100%;
-  --success-glow: 142 71% 65%;
 
-  --warning: 38 92% 50%;
-  --warning-foreground: 0 0% 100%;
-  --warning-glow: 38 92% 65%;
+  --warning: 48 96% 53%;
+  --warning-foreground: 0 0% 0%;
 
-  --destructive: 0 84% 60%;
-  --destructive-foreground: 0 0% 100%;
+  --border: 217 33% 17%;
+  --input: 217 33% 17%;
+  --ring: 199 89% 48%;
 
-  --border: 215 15% 87%;
-  --input: 215 15% 87%;
-  --ring: 215 82% 51%;
+  --radius: 0.75rem;
 
-  --radius: 0.5rem;
-
-  --sidebar-background: 0 0% 98%;
-  --sidebar-foreground: 240 5.3% 26.1%;
-  --sidebar-primary: 240 5.9% 10%;
-  --sidebar-primary-foreground: 0 0% 98%;
-  --sidebar-accent: 240 4.8% 95.9%;
-  --sidebar-accent-foreground: 240 5.9% 10%;
-  --sidebar-border: 220 13% 91%;
-  --sidebar-ring: 217.2 91.2% 59.8%;
-}
-
-.dark {
-  --background: 222.2 84% 4.9%;
-  --foreground: 210 40% 98%;
-
-  --card: 222.2 84% 4.9%;
-  --card-foreground: 210 40% 98%;
-
-  --popover: 222.2 84% 4.9%;
-  --popover-foreground: 210 40% 98%;
-
-  --primary: 210 40% 98%;
-  --primary-foreground: 222.2 47.4% 11.2%;
-
-  --secondary: 217.2 32.6% 17.5%;
-  --secondary-foreground: 210 40% 98%;
-
-  --muted: 217.2 32.6% 17.5%;
-  --muted-foreground: 215 20.2% 65.1%;
-
-  --accent: 217.2 32.6% 17.5%;
-  --accent-foreground: 210 40% 98%;
-
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 210 40% 98%;
-
-  --border: 217.2 32.6% 17.5%;
-  --input: 217.2 32.6% 17.5%;
-  --ring: 212.7 26.8% 83.9%;
-  --sidebar-background: 240 5.9% 10%;
-  --sidebar-foreground: 240 4.8% 95.9%;
-  --sidebar-primary: 224.3 76.3% 48%;
+  /* Sidebar - Glass Effect */
+  --sidebar-background: 222 47% 8%;
+  --sidebar-foreground: 210 40% 96%;
+  --sidebar-primary: 199 89% 48%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 240 3.7% 15.9%;
-  --sidebar-accent-foreground: 240 4.8% 95.9%;
-  --sidebar-border: 240 3.7% 15.9%;
-  --sidebar-ring: 217.2 91.2% 59.8%;
+  --sidebar-accent: 217 33% 17%;
+  --sidebar-accent-foreground: 210 40% 96%;
+  --sidebar-border: 217 33% 17%;
+  --sidebar-ring: 199 89% 48%;
+
+  /* Glass Effect Variables */
+  --glass-surface: rgba(15, 23, 42, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.05);
+
+  /* Brand */
+  --brand-accent: 199 89% 48%;
+  --brand-dark: 222 47% 11%;
 }
 
+/* ============================================
+   Tailwind Theme Mapping
+   ============================================ */
 @theme inline {
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
@@ -118,32 +105,102 @@ All colors MUST be HSL.
   --color-ring: hsl(var(--ring));
   --color-sidebar: hsl(var(--sidebar-background));
   --color-sidebar-foreground: hsl(var(--sidebar-foreground));
-  --color-sidebar-primary: hsl(var(--sidebar-primary));
-  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
-  --color-sidebar-accent: hsl(var(--sidebar-accent));
-  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
-  --color-sidebar-border: hsl(var(--sidebar-border));
+
+  /* MOCS Risk Colors */
+  --color-risk-low: hsl(var(--risk-low));
+  --color-risk-moderate: hsl(var(--risk-moderate));
+  --color-risk-high: hsl(var(--risk-high));
+  --color-risk-critical: hsl(var(--risk-critical));
+
+  /* Brand Colors */
+  --color-brand-accent: hsl(var(--brand-accent));
+  --color-brand-dark: hsl(var(--brand-dark));
+
+  /* Glass Colors */
+  --color-glass-surface: var(--glass-surface);
+  --color-glass-border: var(--glass-border);
+
+  --font-sans: "Inter", system-ui, sans-serif;
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), monospace;
 }
 
+/* ============================================
+   Base Styles
+   ============================================ */
 * {
   border-color: hsl(var(--border));
+}
+
+html {
+  color-scheme: dark;
 }
 
 body {
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
+/* ============================================
+   Glass Utilities
+   ============================================ */
+@utility glass {
+  background: var(--glass-surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-border);
+}
+
+@utility glass-panel {
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow:
+    0 4px 30px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+@utility glass-card {
+  background: rgba(30, 41, 59, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+}
+
+/* ============================================
+   Custom Scrollbar
+   ============================================ */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ============================================
+   Animations
+   ============================================ */
 @keyframes accordion-down {
   from {
     height: 0;
   }
+
   to {
     height: var(--radix-accordion-content-height);
   }
@@ -153,7 +210,26 @@ body {
   from {
     height: var(--radix-accordion-content-height);
   }
+
   to {
     height: 0;
   }
+}
+
+@keyframes pulse-glow {
+
+  0%,
+  100% {
+    box-shadow: 0 0 5px currentColor, 0 0 10px currentColor;
+    opacity: 1;
+  }
+
+  50% {
+    box-shadow: 0 0 10px currentColor, 0 0 20px currentColor;
+    opacity: 0.8;
+  }
+}
+
+@utility animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
 }
